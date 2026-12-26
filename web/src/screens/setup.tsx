@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Ban, CalendarDays, ChartLine, Check, ChevronLeft, Clock, Dumbbell, ExternalLink, EyeOff, Flag, Hand, HeartPulse, KeyRound, LifeBuoy, MailCheck, Moon, Ruler, ShieldCheck, Smile, Sparkles, Target, UserRoundPlus, Watch as WatchIcon, type LucideIcon } from "lucide-react"
+import { Ban, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, ExternalLink, EyeOff, Flag, Hand, HeartPulse, KeyRound, LifeBuoy, MailCheck, Moon, Ruler, ShieldCheck, Smile, Sparkles, Target, UserRoundPlus, Watch as WatchIcon, type LucideIcon } from "lucide-react"
 import { Card, Quiet, Row, SportIcon } from "@/components/kit"
 import { TONE, useBar, type Tone } from "@/components/head"
 import { Tip } from "@/components/ui/tip"
@@ -7,13 +7,13 @@ import { SportPicker } from "@/components/sport-picker"
 import { Button } from "@/components/ui/button"
 import { Choice } from "@/components/ui/toggle-group"
 import { Field, Input } from "@/components/ui/field"
-import { APP, call, canConnect, demo, say, setMe, useMe, who, type Me } from "@/lib/account"
+import { APP, call, demo, openTrackers, returned, say, setMe, useMe, who, type Me } from "@/lib/account"
 import policy from "@/privacy.html?raw"
 import terms from "@/terms.html?raw"
 import { Sheet } from "@/components/ui/drawer"
 import { HELP, SOURCE } from "@/lib/links"
 import { bmi, healthy, words } from "@/lib/body"
-import { EXPORTS, SERVICES, type Found } from "@/lib/sources"
+import { EXPORTS, SERVICES, trackerName, type Found } from "@/lib/sources"
 import { get, load, refresh, save, setWeight, starter, useStore } from "@/lib/store"
 import { addDays, cn, dayMonth, dur, key, monday, num, parseDay, weekday } from "@/lib/utils"
 
@@ -325,49 +325,64 @@ export function AddData({ done }: { done?: () => void }) {
   )
 }
 type Link = { service: string; last: number; back: string; done: boolean; bad: boolean; busy: boolean; next?: number } | null
-/** The owner's own watch, with the key that Garmin gives everybody for their own data. Garmin allows it for one's own use only, so the server takes it from the owner and nobody else. */
-function OwnGarmin() {
-  const m = useMe()!, [l, setL] = React.useState<Link | undefined>(undefined), [k, setK] = React.useState(""), [again, setAgain] = React.useState(false), [sure, setSure] = React.useState(false), eager = React.useRef(0), s = useSend(), loading = !!l && !l.bad && (!l.last || !l.done), mark = l ? l.last + l.back : ""
-  const look = () => call("/api/tracker").then((r) => setL(r.link)).catch(() => {})
-  React.useEffect(() => { look() }, [])
+/** What the server says when somebody comes back from Google without a connection. */
+const NOT: Record<string, string> = {
+  denied: "Nothing was connected, because you said no at Google. You can try again at any time.", late: "That took too long, or it started in another window. Try again.",
+  login: "Log in here first, then connect. On an iPhone, do it in Safari and not from the home screen.", scope: "Google was not allowed to share your activity, so nothing is connected. Try again, and tick every box.",
+  account: "This Google account has no health data yet. Open the Google Health app, log in with the same account, and try again.", down: "Google could not be reached, or did not accept the connection. Try again in a few minutes.",
+}
+const Steps = ({ list }: { list: string[] }) => <ol className="grid gap-3.5">{list.map((t, i) => <li key={i} className="flex gap-3.5"><span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[15px] font-semibold text-secondary-foreground">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}</ol>
+const Warn = ({ children }: { children: React.ReactNode }) => <p role="alert" className="rounded-2xl bg-alert px-4 py-3 text-[15px]">{children}</p>
+const HOW: Record<string, string[]> = {
+  fitbit: ["Open the Google Health app (it was called Fitbit) and check that your tracker syncs there", "Tap the button below and choose the same Google account", "Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit", "Tick every box, so that sleep and heart rate come too"],
+  galaxy: ["Get the free Google Health app on your Android phone and log in with your Google account", "In Samsung Health, open Settings and turn on both: the consent to process health and wellness data, and Health Connect", "In the Google Health app, connect Health Connect and allow it to read your data", "Tap the button below and choose the same Google account. Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit, then tick every box"],
+}
+/** Choose a tracker, connect it, and see how it is doing. Every service in the same way. Brands are named only here, where people look for their own. */
+export function Trackers() {
+  const m = useMe()!, open = openTrackers(m), [l, setL] = React.useState<Link | undefined>(undefined), [pick, setPick] = React.useState(""), [k, setK] = React.useState(""), [again, setAgain] = React.useState(false), [sure, setSure] = React.useState(false), eager = React.useRef(0), s = useSend(), loading = !!l && !l.bad && (!l.last || !l.done), mark = l ? l.last + l.back : ""
+  const look = () => call("/api/tracker").then((r) => setL(r.link)).catch(() => {}), able = open.length > 0 || m.watch
+  React.useEffect(() => { if (able) look(); else setL(null) }, [able])
   React.useEffect(() => { if (!l || l.bad || (l.last && l.done && !l.busy && Date.now() > eager.current)) return; const t = setInterval(look, 3000); return () => clearInterval(t) }, [l])
   React.useEffect(() => { if (mark && !demo && m.step === "ready") load().catch(() => {}); if (l?.bad && !m.trackerBad) call("/api/me").catch(() => {}) }, [mark, l?.bad])
-  const send = (b: object) => s.send(async () => { const r = await call("/api/tracker", b); eager.current = Date.now() + 12e3; setL(r.link); setK(""); setAgain(false); setSure(false) })
+  const send = (b: object) => s.send(async () => { const r = await call("/api/tracker", b); if (r.go) { location.assign(r.go); return } eager.current = Date.now() + 12e3; setL(r.link); setK(""); setAgain(false); setSure(false); setPick("") })
   if (l === undefined) return null
   const at = (x: number) => new Date(x * 1000).toLocaleString("en-GB", { ...(key(new Date(x * 1000)) === key(new Date()) ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" })
+  const now = SERVICES.find((x) => x.id === l?.service), name = trackerName(l?.service)
   if (l && !l.bad && !again) return (
-    <Card><div className="flex items-center gap-3"><span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"><WatchIcon size={20} /></span><div className="min-w-0 grow"><h2 className="text-lg">Garmin is connected</h2><p role="status" className="text-[15px] text-muted-foreground">{!l.last ? l.next ? "Garmin does not answer at the moment. PanaFit tries again by itself." : "Reading your last days…" : loading ? `Up to date. Loading older days, back to ${dayMonth(parseDay(l.back))} ${l.back.slice(0, 4)}` : `Last checked ${at(l.last)}`}</p></div></div>
-      <Quiet>New data arrives by itself about every hour, and when you open the app. Your watch has to sync with its phone app first.</Quiet><Err>{s.err}</Err>
-      {sure ? <><p className="text-[15px]">PanaFit then forgets your key. The data you already have stays. Delete the key at Garmin too.</p><div className="grid grid-cols-2 gap-3"><Button disabled={s.busy} onClick={() => send({ off: true })}>Disconnect</Button><Button type="button" variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></>
+    <Card>{returned.why === "part" && <Warn>Connected, but not every box was ticked at Google, so some numbers are missing. To add them, disconnect and connect again.</Warn>}
+      <div className="flex items-center gap-3"><span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"><WatchIcon size={20} /></span><div className="min-w-0 grow"><h2 className="text-lg">{name} is connected</h2><p role="status" className="text-[15px] text-muted-foreground">{!l.last ? l.next ? `${name} does not answer at the moment. PanaFit tries again by itself.` : "Reading your last days…" : loading ? `Up to date. Loading older days, back to ${dayMonth(parseDay(l.back))} ${l.back.slice(0, 4)}` : `Last checked ${at(l.last)}`}</p></div></div>
+      <Quiet>New data arrives by itself about every hour, and when you open the app. Your watch has to sync with its phone app first.{l.service === "galaxy" && " For a Galaxy, open the Google Health app now and then too, because the data passes through it."}</Quiet><Err>{s.err}</Err>
+      {sure ? <><p className="text-[15px]">{l.service === "garmin" ? "PanaFit then forgets your key. The data you already have stays. Delete the key at Garmin too." : "PanaFit then gives its access back to Google. The data you already have stays."}</p><div className="grid grid-cols-2 gap-3"><Button disabled={s.busy} onClick={() => send({ off: true })}>Disconnect</Button><Button type="button" variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></>
         : <div className="grid grid-cols-2 gap-3"><Button type="button" variant="secondary" disabled={s.busy || l.busy} onClick={() => send({ sync: true })}>Sync now</Button><Button type="button" variant="ghost" onClick={() => setSure(true)}>Disconnect</Button></div>}</Card>
   )
-  return (
-    <Card><h2 className="text-lg">{l?.bad ? "Garmin needs a new key" : "Connect your Garmin"}</h2>
-      {l?.bad && <p role="alert" className="rounded-2xl bg-alert px-4 py-3 text-[15px]">Garmin no longer accepts your key. It may have expired. Your data is still here.</p>}
-      <ol className="grid gap-3.5">{["Open Garmin's key page and log in to your Garmin account", "Choose Create Key. Let it expire after one year, and copy it. Garmin shows it only once", "Paste it here"].map((t, i) => <li key={i} className="flex gap-3.5"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[15px] font-semibold text-secondary-foreground">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}</ol>
-      <Button asChild variant="secondary"><a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">Open Garmin's key page<ExternalLink aria-hidden className="size-4.5" /></a></Button>
-      <Field label="Your Garmin key"><Input id="tracker-key" type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={4000} value={k} onChange={(e) => { setK(e.target.value); s.setErr("") }} /></Field><Err>{s.err}</Err>
-      <Button type="button" disabled={s.busy} onClick={() => (k.trim() ? send({ service: "garmin", key: k.trim() }) : s.setErr("Paste your key first."))}>{s.busy ? "Checking the key…" : "Connect"}</Button>
-      <Quiet>Only you, the owner, see this. Garmin gives this key for your own data and your own use, so members cannot connect this way. PanaFit stores it encrypted and never shows it again.</Quiet></Card>
-  )
-}
-/** Every service in the same way. Brands are named only here, where people look for their own. */
-export function Trackers() {
-  const m = useMe()!
+  const on = SERVICES.find((x) => x.id === (pick || (l?.bad ? l.service : ""))), last = open.length ? open.length === SERVICES.length ? "" : "The others follow one by one." : "No tracker can connect yet. Until then you can type in your sleep, weight and drinks."
   return (
     <>
-      {canConnect() ? <OwnGarmin /> : <p className="rounded-2xl bg-secondary px-4 py-3 text-[15px] text-secondary-foreground">{m.watch ? "Your tracker is connected. New data arrives by itself." : `No service can connect yet. ${APP} adds them one after the other. Until then you can type in your sleep, weight and drinks.`}</p>}
-      <section className="grid gap-2.5"><h2 className="px-1.5 text-[17px]">{canConnect() ? "In the making, for everybody" : "In the making"}</h2>
-        <ul className="grid gap-px overflow-hidden rounded-3xl">{SERVICES.map((x) => <li key={x.name} className="flex min-h-15 items-center gap-3 bg-card px-4.5 py-2.5"><span className="min-w-0 grow"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span><span className={cn("shrink-0 text-[15px]", x.next ? "font-semibold text-link" : "text-muted-foreground")}>{x.next ? "Next" : "Planned"}</span></li>)}</ul>
-        <Quiet className="px-1.5">Samsung and Apple keep health data on the phone. We are working on a way to bring it here. Others follow after these four.</Quiet>
-      </section>
+      {NOT[returned.why] && !pick && <Warn>{NOT[returned.why]}</Warn>}
+      {l?.bad && now && <Warn>{now.id === "garmin" ? "Garmin no longer accepts your key. It may have expired." : `Google no longer lets PanaFit read your ${now.name} data. Connect again to go on.`} Your data is still here.</Warn>}
+      <ul className="grid gap-px overflow-hidden rounded-3xl" aria-label="Trackers">{SERVICES.map((x) => {
+        const can = open.includes(x.id), body = <><span className="min-w-0 grow text-left"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span>{can ? <ChevronRight aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform", on?.id === x.id && "rotate-90")} /> : <span className="shrink-0 text-[15px] text-muted-foreground">Planned</span>}</>
+        return <li key={x.id} className="bg-card">{can ? <button type="button" aria-expanded={on?.id === x.id} onClick={() => { setPick(on?.id === x.id ? "" : x.id); s.setErr("") }} className="flex min-h-16 w-full items-center gap-3 px-4.5 py-2.5 focus-visible:-outline-offset-3">{body}</button> : <div className="flex min-h-16 items-center gap-3 px-4.5 py-2.5">{body}</div>}</li>
+      })}</ul>
+      {on && open.includes(on.id) && (on.id === "garmin" ? <Card><h2 className="text-lg">Connect your Garmin</h2>
+        <Steps list={["Open Garmin's key page and log in to your Garmin account", "Choose Create Key. Let it expire after one year, and copy it. Garmin shows it only once", "Paste it here"]} />
+        <Button asChild variant="secondary"><a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noreferrer">Open Garmin's key page<ExternalLink aria-hidden className="size-4.5" /></a></Button>
+        <Field label="Your Garmin key"><Input id="tracker-key" type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={4000} value={k} onChange={(e) => { setK(e.target.value); s.setErr("") }} /></Field><Err>{s.err}</Err>
+        <Button type="button" disabled={s.busy} onClick={() => (k.trim() ? send({ service: "garmin", key: k.trim() }) : s.setErr("Paste your key first."))}>{s.busy ? "Checking the key…" : "Connect"}</Button>
+        <Quiet>Only you, the owner, see this. Garmin gives this key for your own data and your own use, so members cannot connect this way. PanaFit stores it encrypted and never shows it again.</Quiet></Card>
+        : <Card><h2 className="text-lg">Connect your {on.id === "galaxy" ? "Galaxy" : "Fitbit or Pixel Watch"}</h2>
+          {on.id === "galaxy" && <p className="text-[15px]">Samsung keeps your data on your phone. It gets here through Google's free Google Health app, so your data is then at Google too. This works with Android phones only.</p>}
+          <Steps list={HOW[on.id]} /><Err>{s.err}</Err>
+          <Button type="button" disabled={s.busy} onClick={() => send({ service: on.id })}>Go to Google</Button>
+          <Quiet>PanaFit can only read your activity, sleep, heart rate and weight. It cannot change anything, and it never sees your Google password.{on.id === "galaxy" ? " Samsung does not pass on HRV and resting heart rate, so training readiness stays empty." : ""}</Quiet></Card>)}
+      {last && !on && <Quiet className="px-1.5">{last}</Quiet>}
     </>
   )
 }
 function Watch() {
   const s = useSend(), end = () => s.send(async () => { await call("/api/onboard", { step: "done" }); await load(); go("today") })
   return (
-    <Step icon={WatchIcon} n={9} back="plan" title="Your health data" sub="Once a tracker or health service is connected, your sleep, steps, heart rate and workouts arrive by themselves." onSubmit={end} foot={<Button type="submit" disabled={s.busy}>Open the app</Button>}>
+    <Step icon={WatchIcon} n={9} back="plan" title="Connect your tracker" sub="Your sleep, steps, heart rate and workouts then arrive by themselves. You can also do it later." onSubmit={end} foot={<Button type="submit" disabled={s.busy}>Open the app</Button>}>
       <Trackers />
       <Err>{s.err}</Err>
     </Step>

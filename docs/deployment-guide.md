@@ -105,6 +105,21 @@ Cloudflare sends emails to members only with the **Workers Paid** plan, which st
 2. Open **Compute > Email Service > Email Sending > Onboard Domain** and choose panalabs.xyz.
 3. In the app, open **Administration > Overview** and switch on **Emails to members**. You get a test email first.
 
+## Part 4: Fitbit and Galaxy (optional)
+
+Both connect through Google Health. This needs a free project at Google, once. It takes about 15 minutes and works best on a computer.
+
+1. Open console.cloud.google.com, log in, and create a project with the name PanaFit.
+2. Search for **Google Health API** and press **Enable**.
+3. Open **Google Auth Platform**. Under **Branding**, enter the name PanaFit, your support address, the home page `https://www.panalabs.xyz/panafit`, the privacy policy `https://panafit.panalabs.xyz/privacy`, the terms `https://panafit.panalabs.xyz/terms`, and the domain `panalabs.xyz`.
+4. Under **Audience**, choose **External**. Then press **Publish app**, so that the status is "In production". In "Testing", every connection ends after 7 days.
+5. Under **Data Access**, add three scopes of the Google Health API, all ending in `.readonly`: activity_and_fitness, health_metrics_and_measurements and sleep.
+6. Under **Clients**, create a client of the type **Web application**. Add this redirect address exactly: `https://panafit.panalabs.xyz/api/tracker/back`
+7. In Cloudflare, open the Worker panafit, **Settings**, **Variables and Secrets**. Add the client ID as the secret `GOOGLE_ID` and the client secret as `GOOGLE_SECRET`. Never put them into a chat or on GitHub.
+8. On the administration page, switch on **Fitbit and Galaxy**, and connect a real watch before you invite people for it.
+
+Google shows members a warning that it has not checked this app. That is normal for a small beta, and up to 100 people can connect this way. For more, Google wants a review and a yearly security check that costs money.
+
 ## Before you invite anyone
 
 - [ ] The System page says that data is kept in the EU

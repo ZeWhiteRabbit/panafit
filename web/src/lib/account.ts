@@ -3,9 +3,13 @@ import { useSyncExternalStore } from "react"
 /** 1 = Alex's private edition, 2 = PanaFit with accounts, 0 = the preview: PanaFit with pretend accounts and sample data. */
 const ED = window.FIT_SERVER ?? 0
 export const personal = ED === 1, demo = ED === 0, APP = "PanaFit"
-export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string; news?: boolean }
-/** Whether this person can connect a tracker today. Members follow as soon as the services allow it. */
-export const canConnect = () => !!me?.owner
+export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; /** Which trackers this person can connect today. */ trackers?: string[]; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string; news?: boolean }
+/** Whether this person can connect a tracker today. The server decides which. */
+export const canConnect = () => demo || !!me?.trackers?.length
+/** Which ones. The preview shows them all. */
+export const openTrackers = (m: Me) => (demo ? EVERY : m.trackers ?? [])
+/** Somebody comes back from Google without a connection, or with only a part of it: #tracker-no-why. */
+export const returned = (() => { const x = /^#(tracker|watch)-no-([a-z]+)$/.exec(location.hash); if (x) history.replaceState(null, "", "#" + x[1]); return { why: x?.[2] ?? "" } })()
 /** An error whose text can be shown as it is. */
 export class Say extends Error {}
 
@@ -33,7 +37,7 @@ export const say = (e: unknown) => (e instanceof Say ? e.message : "Something we
 export const ageOf = (y: number, m: number, d: number) => { const t = new Date(); return t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0) }
 
 // ---- the preview's pretend server: everything stays in this browser, nothing is sent
-const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }
+const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }, EVERY = ["galaxy", "garmin", "fitbit"]
 let guests: { code: string; made: number; until: number }[] = []
 async function pretend(path: string, b: any = {}): Promise<any> {
   await new Promise((f) => setTimeout(f, 250))
@@ -79,9 +83,9 @@ async function pretend(path: string, b: any = {}): Promise<any> {
   }
   if (p === "/api/tracker") {
     if (b.key != null && String(b.key).trim().length < 8) throw new Say("That does not look like a key. Copy it again from Garmin.")
-    const on = b.off ? false : b.key != null || m.watch
-    if (b.key != null || b.off) keep({ ...m, watch: on, tracker: on ? "garmin" : "" })
-    return { link: on ? { service: "garmin", last: Math.round(Date.now() / 1000), back: "", done: true, bad: false, busy: false } : null }
+    const on = b.off ? false : b.service != null || m.watch, service = b.service ?? m.tracker ?? "garmin"
+    if (b.service != null || b.off) keep({ ...m, watch: on, tracker: on ? service : "" })
+    return { link: on ? { service, last: Math.round(Date.now() / 1000), back: "", done: true, bad: false, busy: false } : null }
   }
   if (p === "/api/import") { if (b.last) keep({ ...m, history: true }); return {} }
   return {}

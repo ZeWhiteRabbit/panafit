@@ -3,12 +3,13 @@
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
 ## 0.21.0 · 2026-12-27
-**Mail from PanaFit**
+**Choose your tracker**
 
+- Connect your tracker: choose Galaxy, Garmin or Fitbit. Each one opens as soon as it is tested
+- Fitbit, Pixel Watch and Galaxy connect with your Google account, so you never type a key
 - News about PanaFit by email, if you want it: Settings, Emails. It is off until you switch it on, and each email has a link to stop
 - All emails have a new look, with the colors of the app
-- Fitbit, Samsung, Apple and Garmin are the connections we build first
-- The privacy policy says which emails you get, so you confirm it once more
+- The privacy policy says how trackers connect and which emails you get, so you confirm it once more
 
 ## 0.20.0 · 2026-12-26
 **Readiness knows your energy**

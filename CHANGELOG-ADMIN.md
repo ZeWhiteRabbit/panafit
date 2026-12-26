@@ -9,6 +9,7 @@ Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change t
 - See the finished email while you type, and send yourself a test first
 - Start from a ready text: a break for an update, or what is new in the newest version
 - A list of what you sent and to how many, without names
+- Fitbit and Galaxy have a switch on the Overview page. It works when the keys from Google are in Cloudflare
 
 ## 1.2.1 · 2026-12-26
 **Exact numbers**

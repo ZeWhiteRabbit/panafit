@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react"
 import { call, personal, setMe, who } from "./account"
 import { matchWeek } from "./match"
 import { NICOTINE } from "./health"
+import { SERVICES } from "./sources"
 import { TODAY, addDays, avg, clamp, daysAgo, hm, key, monday, nn, parseDay, DOW, weekday } from "./utils"
 
 declare global { interface Window { FIT_SERVER?: number; claude?: any } }
@@ -140,7 +141,7 @@ export async function load() {
     const saved = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, local.get(k) ?? (DEFAULTS as any)[k]])) as Saved
     const sunday = addDays(TODAY, -((TODAY.getDay()) % 7)), drinks: Drink[] = local.get("drinks") ?? sampleDrinks()
     patch({
-      ...saved, ...tidy(saved), seen: local.get("seen") ?? j.seen ?? 0, drinks, server: false, ownActs: !!own, coach: who()?.ai ?? false, weights: local.get("weights") ?? sampleWeights(), of: who()?.email ?? "", hasData: true, synced: null, from: who()?.tracker === "garmin" ? ["Garmin"] : [], status: { state: "", error: "" }, note: "",
+      ...saved, ...tidy(saved), seen: local.get("seen") ?? j.seen ?? 0, drinks, server: false, ownActs: !!own, coach: who()?.ai ?? false, weights: local.get("weights") ?? sampleWeights(), of: who()?.email ?? "", hasData: true, synced: null, from: SERVICES.filter((x) => x.id === who()?.tracker).map((x) => x.from), status: { state: "", error: "" }, note: "",
       hist: fold(j.days.map((row: any[], i: number) => { const date = addDays(TODAY, i - n + 1), mine = own_[key(date)]; return { date, ...Object.fromEntries(j.keys.map((k: string, c: number) => [k, row[c]])), ...(mine ? { sleep: mine, deep: undefined, own: 1 } : {}) } }), drinks),
       acts: own ? own.map((a: any, i: number) => toAct({ cal: 0, ...a, id: a.id ?? i + 1, date: new Date(a.date) })) : j.acts.map((a: any) => toAct({ ...a, date: new Date(addDays(TODAY, -a.date).getTime() + 7.17 * 36e5) })),
       insights: j.insights.map((x: any) => ({ ...x, made: key(addDays(sunday, -7 * x.back)), first: key(addDays(sunday, -7 * x.since)), checked: key(sunday), ...(x.over != null ? { gone: key(addDays(sunday, -7 * x.over)) } : {}), fb: fb[x.id] ?? null })),

@@ -9,10 +9,11 @@ export type Export = { id: string; name: string; page: string; where: string; re
 export const EXPORTS: Export[] = [
   { id: "garmin", name: "Garmin", page: "https://www.garmin.com/en-US/account/datamanagement/exportdata/", where: "Account, Data Management, Export Your Data", read: garmin },
 ]
-/** Services that let a website connect. "next": in preparation. For members none works yet; the owner can connect their own Garmin. Apple Health and Samsung Health share data only through a phone app. */
-export const SERVICES: { name: string; about: string; next?: boolean }[] = [
-  { name: "Fitbit and Pixel Watch", about: "From your Google Health account", next: true },
-  { name: "Samsung Health", about: "Galaxy Watch and Galaxy Ring" },
-  { name: "Apple Health", about: "Apple Watch and iPhone" },
-  { name: "Garmin", about: "Needs Garmin's approval first" },
+/** The trackers somebody can choose, all treated alike. from: the name of the service that keeps the data. The server says which of them can connect today, see open() in worker/src/hub.ts. */
+export type Service = { id: "galaxy" | "garmin" | "fitbit"; name: string; about: string; from: string }
+export const SERVICES: Service[] = [
+  { id: "galaxy", name: "Galaxy", about: "Galaxy Watch and Galaxy Ring", from: "Samsung Health" },
+  { id: "garmin", name: "Garmin", about: "Watches and bands", from: "Garmin" },
+  { id: "fitbit", name: "Fitbit", about: "Fitbit and Pixel Watch", from: "Fitbit" },
 ]
+export const trackerName = (id?: string) => SERVICES.find((x) => x.id === id)?.name ?? "Your tracker"

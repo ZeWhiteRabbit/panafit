@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/drawer"
 import { APP, call, demo, say, setMe, useMe } from "@/lib/account"
 import { goalKeys, load, save, useStore } from "@/lib/store"
 import { HELP } from "@/lib/links"
+import { trackerName } from "@/lib/sources"
 import { SOURCE, VERSION, VERSIONS, readNews, unread } from "@/lib/news"
 import { longDate, parseDay } from "@/lib/utils"
 import { HeightField } from "./weight"
@@ -44,7 +45,7 @@ export function Profile() {
         <Line href="#set-invite" icon={Send} color="var(--primary)" title="Invite friends" sub={m.invites ? `${m.invites} ${m.invites === 1 ? "invite" : "invites"} left` : "See your invites"} />
       </Group>}
       <Group title="Connections">
-        <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Trackers and health services" sub={m.trackerBad ? "Garmin needs a new key" : m.watch ? "Garmin is connected" : "Not connected yet"} />
+        <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Your tracker" sub={m.trackerBad ? `${trackerName(m.tracker)} has to be connected again` : m.watch ? `${trackerName(m.tracker)} is connected` : "Not connected yet"} />
         <Line href="#set-coach" icon={Sparkles} color="var(--primary)" title="AI coach" sub={!m.ai ? "Off" : m.aiWeight ? "On, knows your weight goal" : "On"} />
       </Group>
       <Group title="Account">

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers"
 import { Db, now, upgrade, wall, type Env } from "./env"
 import * as I from "./insights"
 import { day, isDay, isNum, iso, round } from "./num"
-import { Trouble, garmin, type Service, type Token } from "./trackers"
+import { Trouble, garmin, google, isBrand, type Service, type Token } from "./trackers"
 
 /** Everything about one person's health lives in this database and nowhere else. Its name is the person's id, and only the Hub can open it, after it checked who is asking. */
 const STEPS = [[
@@ -135,7 +135,7 @@ export class Member extends DurableObject<Env> {
     this.db.run("INSERT INTO link(service,access,j) VALUES(?,?,?)", service, access, JSON.stringify(old?.service === service ? { ...j, back: old.back, done: old.done } : j))      // a new key for the same service goes on where the old one stopped
   }
   detach() { this.token = null; this.life++; this.db.run("DELETE FROM link") }
-  private serviceOf(id: string): Service | null { return id === "garmin" ? garmin(this.env.GARMIN_BASE, this.env.GARMIN_BASE ? 0 : undefined) : null }
+  private serviceOf(id: string): Service | null { return id === "garmin" ? garmin(this.env.GARMIN_BASE, this.env.GARMIN_BASE ? 0 : undefined) : isBrand(id) ? google(id, this.env, this.env.GOOGLE_BASE ? 0 : undefined) : null }
   /** Reads the last days when the last time is older than age seconds, and then the history, newest first. It stops after about a minute and says what is left. */
   async sync(key: string, age: number): Promise<{ more: boolean; bad: boolean; finished: boolean; news: number; why?: string } | null> {
     let l = this.linked()
@@ -166,8 +166,8 @@ export class Member extends DurableObject<Env> {
         if (end < today - HISTORY) { l = { ...l, done: true }; this.keepLink(l); break }
         const f = await read(from, end); if (gone()) return null
         news += this.import(f.days, f.acts, f.weights, true); if (news) credit()
-        empty = f.days.some((d) => Object.keys(d).length > 2) || f.acts.length ? 0 : empty + 1
-        l = { ...l, back: iso(from), done: empty > 2 || iso(from) <= first, tries: 0, next: 0 }; this.keepLink(l)      // three empty months: there was no tracker before
+        empty = f.days.some((d) => Object.keys(d).length > 2) || f.acts.length ? 0 : empty + s.span
+        l = { ...l, back: iso(from), done: empty >= 84 || iso(from) <= first, tries: 0, next: 0 }; this.keepLink(l)      // twelve empty weeks: there was no tracker before
       }
       return { more: !l.done, bad: false, finished: l.done && !was, news }
     } catch (e) {

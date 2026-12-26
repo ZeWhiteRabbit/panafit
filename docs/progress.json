@@ -176,17 +176,18 @@
   {
    "id": "fitbit",
    "goal": "data",
-   "state": "next",
-   "who": "claude",
-   "title": "Fitbit and Pixel Watch, through Google Health"
+   "state": "now",
+   "who": "owner",
+   "title": "Fitbit and Pixel Watch",
+   "note": "Built and tested with made-up data. Needs PanaFit's keys from Google, then a test with a real watch"
   },
   {
    "id": "second",
    "goal": "data",
-   "state": "next",
-   "who": "claude",
-   "title": "Samsung Health and Apple Health",
-   "note": "Both keep the data on the phone. The shortest way leads through Google Health"
+   "state": "now",
+   "who": "owner",
+   "title": "Galaxy",
+   "note": "Uses the same connection as Fitbit, through the Google Health app on the phone. Built, and not yet tried with a real watch"
   },
   {
    "id": "csv",
@@ -194,6 +195,14 @@
    "state": "later",
    "who": "anyone",
    "title": "Import files from more services"
+  },
+  {
+   "id": "apple",
+   "goal": "data",
+   "state": "later",
+   "who": "anyone",
+   "title": "Apple Health",
+   "note": "Apple keeps the data on the iPhone. It can pass through the Google Health app as well"
   },
   {
    "id": "polar",
