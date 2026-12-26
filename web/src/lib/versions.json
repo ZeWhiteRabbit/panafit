@@ -1,129 +1,143 @@
 [
-  {
-    "version": "0.16.0",
-    "date": "2026-12-26",
-    "title": "A new home",
-    "new": [
-      "Your data is stored in the EU, in a database of its own. The privacy policy says how, so you confirm it once more",
-      "Training readiness and Health Score sit side by side on Today",
-      "Forgot your password? A link by email lets you choose a new one yourself",
-      "New accounts confirm their email address with a code"
-    ],
-    "owner": [
-      "No server at home any more: Panafit runs at Cloudflare",
-      "Bring all data back to any minute of the last 30 days, and undo it",
-      "Emails to members have a switch on the Overview page. They need Cloudflare's paid plan",
-      "A new version goes live when you start its release on GitHub",
-      "The System page shows errors of the last 7 days and where the data is kept"
-    ]
-  },
-  {
-    "version": "0.15.0",
-    "date": "2026-12-26",
-    "title": "Open source",
-    "new": [
-      "Panafit is open source: you find the link to its code at the end of the settings",
-      "All trackers and health services are listed the same way, with what comes next",
-      "Body energy is the new name of the card that shows how charged you are"
-    ],
-    "owner": [
-      "Updates from GitHub work without a token once the repository is public",
-      "The privacy policy says that the project works without profit"
-    ]
-  },
-  {
-    "version": "0.14.0",
-    "date": "2026-12-26",
-    "title": "Updates from GitHub",
-    "new": [],
-    "owner": [
-      "New versions from GitHub show up by themselves on the Versions page, and you install them with your update key",
-      "Every download is checked against its fingerprint on GitHub",
-      "The code, the changelog and every finished version are on GitHub"
-    ]
-  },
-  {
-    "version": "0.13.0",
-    "date": "2026-12-26",
-    "title": "Ready for 25 people",
-    "nas": "Set MAX_PEOPLE to 25 in the app's YAML, if it still says 10.",
-    "new": [
-      "After an update you see a short note like this one, once",
-      "You type a new password twice, so a typing mistake cannot lock you out",
-      "Forgot your password? Ask for a new one on the login page"
-    ],
-    "owner": [
-      "Room for 25 accounts",
-      "Connect your Anthropic key and choose the model for the coach on the AI page",
-      "Members as a table with search, filters and sorting",
-      "Reset a password with a link you send",
-      "Invite codes without a limit: enable, disable and name them",
-      "Onboarding and usage statistics with percentages"
-    ]
-  },
-  {
-    "version": "0.12.0",
-    "date": "2026-12-26",
-    "title": "Statistics",
-    "new": [
-      "The privacy policy says which use of the app is counted, and that health data is never part of it"
-    ],
-    "owner": [
-      "A Statistics page: active members, what gets used, AI answers and cost, and how the server is doing",
-      "Totals never show what one member does, and your own use is left out",
-      "Download the numbers as a spreadsheet file"
-    ]
-  },
-  {
-    "version": "0.11.0",
-    "date": "2026-12-25",
-    "title": "Quicker repairs",
-    "new": [
-      "Faults in the app are noted without your name or health data, so they can be repaired sooner"
-    ],
-    "owner": [
-      "Install new versions from the administration page",
-      "A debug log for 14 days, and one ZIP file with everything needed to find a fault",
-      "A new version that does not start goes back by itself"
-    ]
-  },
-  {
-    "version": "0.10.0",
-    "date": "2026-12-25",
-    "title": "Safer updates",
-    "new": [
-      "A page with every version and what is new in it",
-      "A short message appears when the app was updated",
-      "A backup of all data is made every day and before every update"
-    ],
-    "owner": [
-      "New administration page at /admin",
-      "Automatic backups, numbered database steps and a way back",
-      "Database: accounts step 2, health files step 1"
-    ]
-  },
-  {
-    "version": "0.9.1",
-    "date": "2026-12-25",
-    "title": "Training readiness",
-    "new": [
-      "Training readiness is the first card on Today, with its own page",
-      "Today has fewer titles"
-    ],
-    "owner": []
-  },
-  {
-    "version": "0.9.0",
-    "date": "2026-12-25",
-    "title": "First version for the closed beta",
-    "new": [
-      "Today, workouts, goals, the coach and training plans",
-      "Weekly insights and the Health Score",
-      "Trackers for water, caffeine, alcohol and nicotine",
-      "Your own order of cards and goals"
-    ],
-    "owner": [
-      "Accounts with invite codes, and one data file for each member"
-    ]
-  }
+ {
+  "version": "0.17.0",
+  "date": "2026-12-26",
+  "title": "Fair numbers",
+  "new": [
+   "One good night is no longer enough for a high training readiness. One bad night is still enough to slow you down",
+   "Correct a night you typed in, and your readiness follows",
+   "A session you mark as done counts toward your workout goal, and shows up under Workouts",
+   "The app says plainly that members cannot connect trackers yet, and what you can add yourself until then",
+   "Pages with data from a tracker name the service it comes from",
+   "The privacy policy says how tracker data is used and how access to it is stored, so you confirm it once more",
+   "The name is now written PanaFit"
+  ]
+ },
+ {
+  "version": "0.16.0",
+  "date": "2026-12-26",
+  "title": "A new home",
+  "new": [
+   "Your data is stored in the EU, in a database of its own. The privacy policy says how, so you confirm it once more",
+   "Training readiness and Health Score sit side by side on Today",
+   "Forgot your password? A link by email lets you choose a new one yourself",
+   "New accounts confirm their email address with a code"
+  ],
+  "owner": [
+   "No server at home any more: PanaFit runs at Cloudflare",
+   "Bring all data back to any minute of the last 30 days, and undo it",
+   "Emails to members have a switch on the Overview page. They need Cloudflare's paid plan",
+   "A new version goes live when you start its release on GitHub",
+   "The System page shows errors of the last 7 days and where the data is kept"
+  ]
+ },
+ {
+  "version": "0.15.0",
+  "date": "2026-12-26",
+  "title": "Open source",
+  "new": [
+   "PanaFit is open source: you find the link to its code at the end of the settings",
+   "All trackers and health services are listed the same way, with what comes next",
+   "Body energy is the new name of the card that shows how charged you are"
+  ],
+  "owner": [
+   "Updates from GitHub work without a token once the repository is public",
+   "The privacy policy says that the project works without profit"
+  ]
+ },
+ {
+  "version": "0.14.0",
+  "date": "2026-12-26",
+  "title": "Updates from GitHub",
+  "new": [],
+  "owner": [
+   "New versions from GitHub show up by themselves on the Versions page, and you install them with your update key",
+   "Every download is checked against its fingerprint on GitHub",
+   "The code, the changelog and every finished version are on GitHub"
+  ]
+ },
+ {
+  "version": "0.13.0",
+  "date": "2026-12-26",
+  "title": "Ready for 25 people",
+  "nas": "Set MAX_PEOPLE to 25 in the app's YAML, if it still says 10.",
+  "new": [
+   "After an update you see a short note like this one, once",
+   "You type a new password twice, so a typing mistake cannot lock you out",
+   "Forgot your password? Ask for a new one on the login page"
+  ],
+  "owner": [
+   "Room for 25 accounts",
+   "Connect your Anthropic key and choose the model for the coach on the AI page",
+   "Members as a table with search, filters and sorting",
+   "Reset a password with a link you send",
+   "Invite codes without a limit: enable, disable and name them",
+   "Onboarding and usage statistics with percentages"
+  ]
+ },
+ {
+  "version": "0.12.0",
+  "date": "2026-12-26",
+  "title": "Statistics",
+  "new": [
+   "The privacy policy says which use of the app is counted, and that health data is never part of it"
+  ],
+  "owner": [
+   "A Statistics page: active members, what gets used, AI answers and cost, and how the server is doing",
+   "Totals never show what one member does, and your own use is left out",
+   "Download the numbers as a spreadsheet file"
+  ]
+ },
+ {
+  "version": "0.11.0",
+  "date": "2026-12-25",
+  "title": "Quicker repairs",
+  "new": [
+   "Faults in the app are noted without your name or health data, so they can be repaired sooner"
+  ],
+  "owner": [
+   "Install new versions from the administration page",
+   "A debug log for 14 days, and one ZIP file with everything needed to find a fault",
+   "A new version that does not start goes back by itself"
+  ]
+ },
+ {
+  "version": "0.10.0",
+  "date": "2026-12-25",
+  "title": "Safer updates",
+  "new": [
+   "A page with every version and what is new in it",
+   "A short message appears when the app was updated",
+   "A backup of all data is made every day and before every update"
+  ],
+  "owner": [
+   "New administration page at /admin",
+   "Automatic backups, numbered database steps and a way back",
+   "Database: accounts step 2, health files step 1"
+  ]
+ },
+ {
+  "version": "0.9.1",
+  "date": "2026-12-25",
+  "title": "Training readiness",
+  "new": [
+   "Training readiness is the first card on Today, with its own page",
+   "Today has fewer titles"
+  ],
+  "owner": []
+ },
+ {
+  "version": "0.9.0",
+  "date": "2026-12-25",
+  "title": "First version for the closed beta",
+  "new": [
+   "Today, workouts, goals, the coach and training plans",
+   "Weekly insights and the Health Score",
+   "Trackers for water, caffeine, alcohol and nicotine",
+   "Your own order of cards and goals"
+  ],
+  "owner": [
+   "Accounts with invite codes, and one data file for each member"
+  ]
+ }
 ]

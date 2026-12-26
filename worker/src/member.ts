@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers"
 import { Db, now, upgrade, wall, type Env } from "./env"
 import * as I from "./insights"
 import { day, isDay, isNum, iso, round } from "./num"
+import { Trouble, garmin, type Service, type Token } from "./trackers"
 
 /** Everything about one person's health lives in this database and nowhere else. Its name is the person's id, and only the Hub can open it, after it checked who is asking. */
 const STEPS = [[
@@ -9,6 +10,8 @@ const STEPS = [[
   "CREATE TABLE insight(id INTEGER PRIMARY KEY, made TEXT NOT NULL, kind TEXT NOT NULL, j TEXT NOT NULL, fb TEXT)", "CREATE TABLE weight(d TEXT PRIMARY KEY, kg REAL NOT NULL) WITHOUT ROWID",
   "CREATE TABLE intake(id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, n REAL NOT NULL, what TEXT)", "CREATE TABLE chat(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, q TEXT NOT NULL, a TEXT NOT NULL)",
   "CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID",
+], [
+  "CREATE TABLE link(service TEXT PRIMARY KEY, access TEXT NOT NULL, j TEXT NOT NULL) WITHOUT ROWID",      // a connected tracker. access is encrypted by the Hub
 ]]
 export const MEMBER_STEP = STEPS.length
 
@@ -23,6 +26,9 @@ const pick = (o: O, spec: Record<string, [number, number]>): O => Object.fromEnt
 const kilos = (x: unknown) => (isNum(x) && x >= 30 && x <= 350 ? round(x, 1) : null)
 const isObject = (o: unknown): o is O => !!o && typeof o === "object" && !Array.isArray(o)
 
+/** How far a connected tracker is. back: the oldest day loaded so far. */
+export type Link = { service: string; since: number; last: number; back: string; done: boolean; bad: boolean; tries: number; next: number }
+const HISTORY = 399                                                // days, as many as the app shows
 /** What the Hub gives along when it asks for insights. */
 export type Helper = { ask: (prompt: string, kind: string) => Promise<{ text?: string; error?: string }>; still: () => Promise<{ health: boolean; ai: boolean }> }
 
@@ -36,7 +42,7 @@ export class Member extends DurableObject<Env> {
   private get<T = any>(k: string, other: T): T { const r = this.db.one("SELECT v FROM kv WHERE k=?", k); return r ? JSON.parse(r.v) : other }
   private put(k: string, v: unknown) { this.db.run("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, JSON.stringify(v)) }
 
-  async wipe() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); this.made = false }
+  async wipe() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); this.made = false; this.life++; this.token = null }
   size() { return this.ctx.storage.sql.databaseSize }
 
   state(j: O) { this.put("state", { ...this.get("state", {}), ...Object.fromEntries(Object.entries(j).filter(([k]) => STATE.includes(k))) }) }
@@ -68,7 +74,8 @@ export class Member extends DurableObject<Env> {
     if (this.db.one("SELECT COUNT(*) c FROM intake WHERE substr(at,1,10)=?", at.slice(0, 10)).c >= 60) return { error: "That day already has 60 entries." }
     return { ok: true, id: this.db.one("INSERT INTO intake(at,kind,n,what) VALUES(?,?,?,?) RETURNING id", at, kind, round(n, 2), what).id }
   }
-  import(days: unknown[], acts: unknown[], weights: unknown[]) {
+  /** live: from a connected tracker, which corrects its own earlier numbers. A file only fills gaps. What somebody typed in wins over both. Returns how much was read, or with live, how much is new. */
+  import(days: unknown[], acts: unknown[], weights: unknown[], live = false) {
     let n = 0
     this.db
     this.ctx.storage.transactionSync(() => {
@@ -76,9 +83,10 @@ export class Member extends DurableObject<Env> {
         const v = pick(o, NUM), d = o.date.slice(0, 10), r = this.db.one("SELECT j FROM day WHERE d=?", d), old: O = r ? JSON.parse(r.j) : {}
         if (old.own) delete v.deep                                  // a night typed in by hand has no deep sleep share
         if (!Object.keys(v).length) continue
-        const j = JSON.stringify({ ...v, ...old })
+        if (live && old.own) delete v.sleep
+        const j = JSON.stringify(live ? { ...old, ...v } : { ...v, ...old })
         if (j !== r?.j) this.db.run("INSERT INTO day(d,j) VALUES(?,?) ON CONFLICT(d) DO UPDATE SET j=excluded.j", d, j)
-        n++
+        if (!live || j !== r?.j) n++
       }
       const known = acts.length ? this.db.rows<{ id: number; start: string; j: string }>("SELECT id,start,j FROM act") : [], at = new Map<string, Set<number>>(), text = new Map(known.map((a) => [a.id, a.start + a.j]))
       for (const a of known) at.set(a.start.slice(0, 16), (at.get(a.start.slice(0, 16)) ?? new Set()).add(a.id))
@@ -89,13 +97,73 @@ export class Member extends DurableObject<Env> {
         const start = o.date.slice(0, 19), key = o.date.slice(0, 16), j = JSON.stringify(v)
         for (const id of at.get(key) ?? []) if (id !== o.id) { this.db.run("DELETE FROM act WHERE id=?", id); text.delete(id) }      // the same workout from another file
         at.set(key, new Set([o.id]))
+        if (!live || text.get(o.id) !== start + j) n++
         if (text.get(o.id) !== start + j) this.db.run("INSERT INTO act(id,start,j) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET start=excluded.start,j=excluded.j", o.id, start, j)
-        text.set(o.id, start + j); n++
+        text.set(o.id, start + j)
       }
       for (const o of weights) if (isObject(o) && this.dayOk(o.date) && kilos(o.kg)) n += this.db.run("INSERT OR IGNORE INTO weight(d,kg) VALUES(?,?)", o.date.slice(0, 10), kilos(o.kg))      // what the person typed in always wins
       if (n) this.put("synced", now())
     })
     return n
+  }
+
+  // ---------------------------------------------------------------- a connected tracker
+  private life = 0                                                    // goes up when everything was deleted, so that a sync under way stops writing
+  private busy = false
+  private token: (Token & { of: string }) | null = null
+  private linked() { const r = this.db.one("SELECT service,j FROM link"); return r ? ({ service: r.service, ...JSON.parse(r.j) } as Link) : null }
+  private keepLink({ service, ...j }: Link) { this.db.run("UPDATE link SET j=? WHERE service=?", JSON.stringify(j), service) }
+  link() { const l = this.linked(); return l && { ...l, busy: this.busy } }
+  access() { const r = this.db.one("SELECT service,access FROM link"); return r ? { service: r.service as string, access: r.access as string } : null }
+  attach(service: string, access: string) {
+    const old = this.linked(), j: Omit<Link, "service"> = { since: now(), last: 0, back: "", done: false, bad: false, tries: 0, next: 0 }
+    this.token = null; this.life++
+    this.db.run("DELETE FROM link")
+    this.db.run("INSERT INTO link(service,access,j) VALUES(?,?,?)", service, access, JSON.stringify(old?.service === service ? { ...j, back: old.back, done: old.done } : j))      // a new key for the same service goes on where the old one stopped
+  }
+  detach() { this.token = null; this.life++; this.db.run("DELETE FROM link") }
+  private serviceOf(id: string): Service | null { return id === "garmin" ? garmin(this.env.GARMIN_BASE, this.env.GARMIN_BASE ? 0 : undefined) : null }
+  /** Reads the last days when the last time is older than age seconds, and then the history, newest first. It stops after about a minute and says what is left. */
+  async sync(key: string, age: number): Promise<{ more: boolean; bad: boolean; finished: boolean; news: number; why?: string } | null> {
+    let l = this.linked()
+    const s = l && this.serviceOf(l.service)
+    if (!l || !s || this.busy || l.bad || (age > 0 && l.next > now())) return null
+    const life = this.life, stop = Date.now() + 60_000, gone = () => life !== this.life, today = this.today(), first = iso(today - HISTORY)
+    let news = 0
+    const credit = () => { const l: string[] = this.get("from", []); if (!l.includes(s.name)) this.put("from", [...l, s.name]) }      // the app names the service wherever its data is shown, also after disconnecting
+    this.busy = true
+    const read = async (from: number, to: number) => {
+      for (let again = false; ; again = true) {
+        if (again || this.token?.of !== s.name || this.token.until - 1800 < now()) this.token = { ...(await s.token(key)), of: s.name }
+        try { return await s.pull(this.token.text, iso(from), iso(to)) } catch (e) { if (again || !(e instanceof Trouble) || e.kind !== "key") throw e }      // an old token: get a new one, once
+      }
+    }
+    try {
+      if (now() - l.last >= age) {
+        // the last week again, because watches deliver late, and everything since the last time
+        for (let a = Math.min(today - 6, l.last ? day(wall(this.env.TZ, l.last * 1000).date) - 1 : today); a <= today; a += s.span) {
+          const f = await read(Math.max(a, today - HISTORY), Math.min(today, a + s.span - 1)); if (gone()) return null
+          news += this.import(f.days, f.acts, f.weights, true); if (news) credit()
+        }
+        l = { ...l, last: now(), back: l.back || iso(today - 6), tries: 0, next: 0 }; this.keepLink(l)
+      }
+      const was = l.done
+      for (let empty = 0; !l.done && Date.now() < stop; ) {
+        const end = day(l.back) - 1, from = Math.max(end - s.span + 1, today - HISTORY)
+        if (end < today - HISTORY) { l = { ...l, done: true }; this.keepLink(l); break }
+        const f = await read(from, end); if (gone()) return null
+        news += this.import(f.days, f.acts, f.weights, true); if (news) credit()
+        empty = f.days.some((d) => Object.keys(d).length > 2) || f.acts.length ? 0 : empty + 1
+        l = { ...l, back: iso(from), done: empty > 2 || iso(from) <= first, tries: 0, next: 0 }; this.keepLink(l)      // three empty months: there was no tracker before
+      }
+      return { more: !l.done, bad: false, finished: l.done && !was, news }
+    } catch (e) {
+      if (gone()) return null
+      if (!(e instanceof Trouble)) throw e
+      const tries = l.tries + 1
+      l = { ...l, bad: e.kind === "key", tries, next: now() + Math.min(6 * 3600, 300 * 2 ** Math.min(tries - 1, 6)) }; this.keepLink(l)
+      return { more: false, bad: l.bad, finished: false, news, why: `${e.kind} ${e.message}` }
+    } finally { this.busy = false }
   }
 
   /** Everything the app shows, as text, so it is not taken apart and put together again on the way. */
@@ -110,7 +178,7 @@ export class Member extends DurableObject<Env> {
     return JSON.stringify({
       days: Array.from({ length: 400 }, (_, i) => { const d = iso(t - 399 + i); return { date: d, ...JSON.parse(days.get(d) ?? "{}") } }),
       acts: db.rows("SELECT id,start,j FROM act WHERE start>=? ORDER BY start DESC LIMIT 3000", from).map((r) => ({ id: r.id, date: r.start, ...JSON.parse(r.j) })), insights,
-      week: this.get("week", null), planCheck: this.get("plan_check", null), chat: db.rows("SELECT id,at,q,a FROM chat ORDER BY id DESC LIMIT 40").reverse(), state: this.get("state", {}), synced: this.get("synced", null), status: { state: "idle", error: "" }, coach,
+      week: this.get("week", null), planCheck: this.get("plan_check", null), chat: db.rows("SELECT id,at,q,a FROM chat ORDER BY id DESC LIMIT 40").reverse(), state: this.get("state", {}), synced: this.get("synced", null), from: this.get("from", []), status: { state: "idle", error: "" }, coach,
       hasData: !!db.one(`SELECT 1 FROM day WHERE j LIKE '%"steps"%' OR j LIKE '%"hrv"%' OR j LIKE '%"stress"%' OR j LIKE '%"act"%' LIMIT 1`),
       intake: db.rows("SELECT id,at,kind,n,what FROM intake WHERE at>=? ORDER BY at DESC, id DESC LIMIT 12000", from).reverse().map((r) => [r.id, r.at, r.kind, r.n, ...(r.what === null ? [] : [r.what])]),
       weights: db.rows("SELECT d,kg FROM weight ORDER BY d DESC LIMIT 2000").reverse().map((r) => ({ date: r.d, kg: r.kg })),
@@ -123,7 +191,7 @@ export class Member extends DurableObject<Env> {
       days: db.rows("SELECT d,j FROM day ORDER BY d").map((r) => ({ date: r.d, ...JSON.parse(r.j) })), workouts: db.rows("SELECT id,start,j FROM act ORDER BY start").map((r) => ({ id: r.id, date: r.start, ...JSON.parse(r.j) })),
       weights: db.rows("SELECT d,kg FROM weight ORDER BY d").map((r) => ({ date: r.d, kg: r.kg })), drinks: db.rows("SELECT at,kind,n,what FROM intake ORDER BY at").map((r) => ({ at: r.at, kind: r.kind, amount: r.n, unit: UNIT[r.kind], ...(r.what ? { product: r.what } : {}) })),
       insights: db.rows("SELECT made,j,fb FROM insight ORDER BY id").map((r) => ({ made: r.made, feedback: r.fb, ...JSON.parse(r.j) })), coachChat: db.rows("SELECT at,q,a FROM chat ORDER BY id").map((r) => ({ at: r.at, question: r.q, answer: r.a })),
-      settings: Object.fromEntries(db.rows("SELECT k,v FROM kv").map((r) => [r.k, JSON.parse(r.v)])),
+      tracker: this.linked()?.service ?? null, dataFrom: this.get("from", []), settings: Object.fromEntries(db.rows("SELECT k,v FROM kv WHERE k<>'from'").map((r) => [r.k, JSON.parse(r.v)])),
     })
   }
   /** Says whether this was the first answer to that insight. */

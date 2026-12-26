@@ -34,12 +34,12 @@ export function ScoreCard({ href, title, tip, wide, soft, picture, says, why }: 
 }
 export function ReadyCard({ wide }: { wide?: boolean }) {
   useStore(); const r = readiness()
-  return <ScoreCard href="#stat-ready" title="Training readiness" tip="readiness" wide={wide} picture={<Dial score={r.score} className="w-31 max-[359px]:w-26" />} says={r.score == null ? undefined : readyHead().value} why={r.score == null ? "Needs last night's sleep from your tracker" : r.why.split(":")[0].replace(/\.$/, "")} />
+  return <ScoreCard href="#stat-ready" title="Training readiness" tip="readiness" wide={wide} picture={<Dial score={r.score} className="w-31 max-[359px]:w-26" />} says={r.score == null ? undefined : readyHead().value} why={r.score == null ? r.one ? "Needs more than one signal of last night" : "Needs last night's sleep from your tracker" : r.why.split(":")[0].replace(/\.$/, "")} />
 }
 /** The same header on the coach, the insights and the page behind the card. */
 export function readyHead(): Head {
-  const n = readiness().score
-  return { tone: "app", name: "Training readiness", tip: "readiness", value: n == null ? undefined : n >= 75 ? "Ready" : n >= 50 ? "Take it easy" : "Rest", line: n == null ? "No sleep data for last night yet" : undefined, part: n == null ? null : n / 100, text: n == null ? "–" : String(n) }
+  const { score: n, one } = readiness()
+  return { tone: "app", name: "Training readiness", tip: "readiness", value: n == null ? undefined : n >= 75 ? "Ready" : n >= 50 ? "Take it easy" : "Rest", line: n == null ? one ? "One signal is not enough for a score" : "No sleep data for last night yet" : undefined, part: n == null ? null : n / 100, text: n == null ? "–" : String(n) }
 }
 const ICON = { Sleep: Moon, HRV: HeartPulse, "Resting heart rate": Heart, "Recent training": Activity } as Record<string, typeof Moon>
 /** What each signal adds. A longer bar can give more points. */
@@ -49,7 +49,7 @@ export function Signals() {
     <li key={p.name} className="grid gap-2"><div className="flex items-center gap-2.5"><I aria-hidden size={20} strokeWidth={2} className="shrink-0" style={{ color: move ? "var(--move-line)" : "var(--rest)" }} /><span className="min-w-0 grow"><span className="block leading-tight font-semibold">{p.name}</span><span className="block text-sm text-muted-foreground">{none ? "No data" : p.value}</span></span>{!none && <span className="shrink-0 font-semibold">{Math.round(p.max * p.share!)} <span className="font-normal text-muted-foreground">of {p.max}</span></span>}</div>
       <div aria-hidden className="h-4 overflow-hidden rounded-full" style={{ width: `${(p.max / top) * 100}%`, background: move ? "var(--move-soft)" : "var(--rest-soft)" }}>{!none && <div className="h-full rounded-full" style={{ width: `${clamp(p.share!, 0.04, 1) * 100}%`, background: move ? "var(--move)" : "var(--rest)" }} />}</div></li>) })}</ul>
 }
-export const OWN = () => `This is Panafit's own number, so it can differ from one your watch shows. It compares last night with your last 28 days, and your last week of training with the four before.${personal ? "" : " It is set once a day, after your sleep data arrives."}`
+export const OWN = () => `This is PanaFit's own number, so it can differ from one your watch shows. It compares last night with your last 28 days, and your last week of training with the four before.${personal ? "" : " It is set once a day, after your sleep data arrives."}`
 export function ReadyPage() {
   useStore(); const r = readiness(), on = r.score == null ? -1 : r.score >= 75 ? 0 : r.score >= 50 ? 1 : 2
   const days = Array.from({ length: 28 }, (_, i) => { const n = 27 - i, d = addDays(TODAY, -n); return { label: dayMonth(d), tip: shortDate(d), a: n ? readyOn(n) : r.score } }), known = days.filter((x) => x.a != null)

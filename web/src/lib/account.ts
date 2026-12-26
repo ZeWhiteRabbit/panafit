@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react"
 
-/** 1 = Alex's private edition, 2 = Panafit with accounts, 0 = the preview: Panafit with pretend accounts and sample data. */
+/** 1 = Alex's private edition, 2 = PanaFit with accounts, 0 = the preview: PanaFit with pretend accounts and sample data. */
 const ED = window.FIT_SERVER ?? 0
-export const personal = ED === 1, demo = ED === 0, APP = "Panafit"
-export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; history: boolean; owner: boolean; emailOk?: boolean; mail?: boolean; notice?: string; version?: string }
+export const personal = ED === 1, demo = ED === 0, APP = "PanaFit"
+export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; mail?: boolean; notice?: string; version?: string }
+/** Whether this person can connect a tracker today. Members follow as soon as the services allow it. */
+export const canConnect = () => !!me?.owner
 /** An error whose text can be shown as it is. */
 export class Say extends Error {}
 
@@ -60,6 +62,12 @@ async function pretend(path: string, b: any = {}): Promise<any> {
   }
   if (p === "/api/consent") return b.health === false ? keep({ ...m, health: false, ai: false, aiWeight: false, aiPatterns: false, history: false, step: "consent" }) : keep({ ...m, health: true, ai: b.ai ?? m.ai, aiWeight: (b.ai ?? m.ai) && (b.aiWeight ?? m.aiWeight ?? false), aiPatterns: (b.ai ?? m.ai) && (b.aiPatterns ?? m.aiPatterns ?? false), step: m.step === "consent" ? "goal" : m.step })
   if (p === "/api/onboard") return keep({ ...m, step: b.step === "goal" ? (m.step === "goal" ? "plan" : m.step) : b.step === "plan" ? (m.step === "plan" ? "watch" : m.step) : "ready" })
+  if (p === "/api/tracker") {
+    if (b.key != null && String(b.key).trim().length < 8) throw new Say("That does not look like a key. Copy it again from Garmin.")
+    const on = b.off ? false : b.key != null || m.watch
+    if (b.key != null || b.off) keep({ ...m, watch: on, tracker: on ? "garmin" : "" })
+    return { link: on ? { service: "garmin", last: Math.round(Date.now() / 1000), back: "", done: true, bad: false, busy: false } : null }
+  }
   if (p === "/api/import") { if (b.last) keep({ ...m, history: true }); return {} }
   return {}
 }

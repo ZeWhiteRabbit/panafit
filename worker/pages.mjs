@@ -6,11 +6,11 @@ const put = (f, text) => writeFileSync(new URL(f, to), text), head = (html, more
 put("index.html", head(read("index.html"), `<script>window.FIT_SERVER=2</script>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Panafit"><meta name="robots" content="noindex">`))
+<meta name="apple-mobile-web-app-title" content="PanaFit"><meta name="robots" content="noindex">`))
 put("admin.html", head(read("admin.html"), `<script>window.FIT_SERVER=2</script><link rel="icon" href="/icon-180.png"><meta name="robots" content="noindex">`))      // the page itself is empty; everything on it needs the password
 put("privacy.html", read("privacy.html"))
 for (const n of [180, 512]) copyFileSync(new URL(`icons/icon-${n}.png`, here), new URL(`icon-${n}.png`, to))
-put("manifest.webmanifest", JSON.stringify({ name: "Panafit", short_name: "Panafit", start_url: "/", display: "standalone", background_color: "#5b3df5", theme_color: "#5b3df5", icons: [180, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" })) }))
+put("manifest.webmanifest", JSON.stringify({ name: "PanaFit", short_name: "PanaFit", start_url: "/", display: "standalone", background_color: "#5b3df5", theme_color: "#5b3df5", icons: [180, 512].map((n) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" })) }))
 put("_headers", `/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

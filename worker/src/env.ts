@@ -2,6 +2,7 @@ import type { Hub } from "./hub"
 import type { Keeper } from "./keeper"
 import type { Member } from "./member"
 import versions from "../../web/src/lib/versions.json"
+import admins from "../../web/src/lib/admin-versions.json"
 
 /** What the Worker gets from Cloudflare. Plain values are in wrangler.jsonc, secrets are typed in the Cloudflare dashboard. */
 export interface Env {
@@ -22,17 +23,20 @@ export interface Env {
   OWNER_CODE?: string
   ANTHROPIC_API_KEY?: string
   CLAUDE_BASE?: string
+  /** Only for tests: another address instead of Garmin. */
+  GARMIN_BASE?: string
   /** Cloudflare Email Sending. The owner switches it on, on the administration page. */
   EMAIL?: SendEmail
   MAIL_FROM: string
   MAIL_HELP: string
   INSECURE_COOKIES?: string
 }
-export type Version = { version: string; date: string; title: string; new: string[]; owner: string[] }
-export const VERSIONS = versions as Version[], VERSION = VERSIONS[0]!.version
-export const APP = "Panafit", DAY = 86400
+/** The app and the administration page have their own numbers. They go online together. owner: notes from before that was so. */
+export type Version = { version: string; date: string; title: string; new: string[]; owner?: string[] }
+export const VERSIONS = versions as Version[], VERSION = VERSIONS[0]!.version, ADMINS = admins as Version[], ADMIN = ADMINS[0]!.version
+export const APP = "PanaFit", DAY = 86400
 /** Change this when the privacy policy changes: everybody is then asked to confirm it again. */
-export const POLICY = "2026-12-26"
+export const POLICY = "2026-12-26.2"
 
 /** The same namespace, bound to the EU. */
 export const inside = <T extends Rpc.DurableObjectBranded | undefined>(ns: DurableObjectNamespace<T>, env: Env) => (env.JURISDICTION ? ns.jurisdiction(env.JURISDICTION as DurableObjectJurisdiction) : ns)

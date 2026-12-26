@@ -1,4 +1,4 @@
-# Panafit: updating without losing data
+# PanaFit: updating without losing data
 
 Dec 26, 2026 · @Alexander
 
@@ -21,7 +21,7 @@ flowchart TD
 3. On the administration page, open **Versions**. The new number says **Running**.
 4. Open Today on your phone and log one glass of water. Look at **System > Errors of the last 7 days**.
 
-Nobody is logged out, and there is no break. An app that is still open says "Panafit was updated" and offers to reload. The websites are separate: each goes online as soon as its own repository changes.
+Nobody is logged out, and there is no break. An app that is still open says "PanaFit was updated" and offers to reload. The websites are separate: each goes online as soon as its own repository changes.
 
 Update on a day when you have time to watch it, and not on a Sunday evening: the weekly insights are made from 18:00.
 
@@ -58,17 +58,17 @@ Restoring was tested on 26 December 2026 with a stand-in, because Cloudflare's 3
 
 ## Your own copy of the data
 
-Cloudflare's history protects against mistakes, but not against losing the Cloudflare account. Turn on two-factor login there, and keep its recovery codes in a safe place. Each member can download their own data in the settings. A copy of all health data on your own computer would be a new risk and is not in the privacy policy, so Panafit does not offer one.
+Cloudflare's history protects against mistakes, but not against losing the Cloudflare account. Turn on two-factor login there, and keep its recovery codes in a safe place. Each member can download their own data in the settings. A copy of all health data on your own computer would be a new risk and is not in the privacy policy, so PanaFit does not offer one.
 
 ## Version numbers
 
 | Change | Example | Number |
 | --- | --- | --- |
-| A small repair | A wrong label | 0.16.0 becomes 0.16.1 |
-| Something new | A new card | 0.16.1 becomes 0.17.0 |
+| A small repair | A wrong label | 0.17.0 becomes 0.17.1 |
+| Something new | A new card | 0.17.1 becomes 0.18.0 |
 | Open to the public |  | 1.0.0 |
 
-A released version is never changed. `CHANGELOG.md` lists them all.
+The app and the administration page have their own numbers, because members and the owner notice different things. Both go online together, with one release. `CHANGELOG.md` lists what changed in the app, and `CHANGELOG-ADMIN.md` what changed in the administration page. A released version is never changed.
 
 ## Rules for whoever changes the program
 
@@ -76,5 +76,5 @@ A released version is never changed. `CHANGELOG.md` lists them all.
 2. Add tables and columns freely. Remove or rename one only a version after the app stopped using it.
 3. Name the columns in every INSERT. Otherwise an added column breaks the older version.
 4. Never rename or delete a class in `worker/wrangler.jsonc`. That deletes its data.
-5. Write what changed at the top of `web/src/lib/versions.json`, then run `tools/changelog.py`.
+5. Write what members notice at the top of `web/src/lib/versions.json`, and what only the owner notices at the top of `web/src/lib/admin-versions.json`. Then run `tools/changelog.py`.
 6. Release with `tools/release.sh browser`. It runs all tests and sends the code to GitHub, where the owner starts the release.

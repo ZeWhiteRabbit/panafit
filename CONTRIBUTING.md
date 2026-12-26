@@ -1,6 +1,6 @@
 # Taking part
 
-Panafit is an open source project without profit. Ideas, bug reports, translations, tests and code are all welcome.
+PanaFit is an open source project without profit. Ideas, bug reports, translations, tests and code are all welcome.
 
 ## Ideas and problems
 Open an issue. Say what you wanted to do, what happened instead, and which version you use. Please leave out health data, email addresses and debug files, because everything here is public. For a security problem, see `SECURITY.md`.

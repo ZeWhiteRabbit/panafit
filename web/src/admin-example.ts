@@ -1,4 +1,5 @@
 import versions from "./lib/versions.json"
+import admins from "./lib/admin-versions.json"
 import type { Model, View } from "./admin"
 import type { Stats } from "./stats"
 
@@ -13,9 +14,9 @@ export const example: View = {
     person(6, "Iris", "iris_k", "iris@example.com", 17, 14, "ready", 19, SWIM), person(7, "Omar", "omar", "omar@example.com", 15, 220, "ready", 3, SWIM), person(8, "Eleni", "eleni", "eleni@example.com", 13, 5, "ready", 22), person(9, "Marc", "marc_rides", "marc@example.com", 12, 31, "ready", 8), person(10, "Sofia", "sofia", "sofia@example.com", 9, 50, "ready", 6, { ...SWIM, asked: now - 2 * H }), person(11, "Ben", "ben", "ben@example.com", 8, 7, "ready", 15), person(12, "Lena", "lena", "lena@example.com", 6, 12, "ready", 9, NONE), person(13, "Paul", "paul", "paul@example.com", 4, 80, "goal", 0, NONE), person(14, "Rita", "rita", "rita@example.com", 3, 60, "consent", 0, SWIM), person(15, null, null, "nina@example.com", 1, 22, "about", 0)],
   codes: [{ code: "HX7P-3DWM", alias: "", used: 2, on: true, made: now - 7 * D }, { code: "SWEM-9TXA", alias: "Swim club", used: 5, on: true, made: now - 22 * D }, { code: "RUNN-4K7Q", alias: "Friends", used: 7, on: true, made: now - 23 * D }, { code: "TEST-8MRC", alias: "First test", used: 0, on: false, made: now - 24 * D }],
   settings: { join_off: false, ai_off: false, notice: "", debug: false, mail: true }, mail: { from: "panafit@panalabs.xyz", bad: null }, ai: { key: true, from: "page", last: "x4Tq", models: { coach: "claude-sonnet-5-6", rest: "claude-sonnet-5-6" }, prices: { "claude-sonnet-5-6": [2, 10] }, each: 15, all: 300, days: [4, 7, 3, 9, 6, 2, 11, 8, 5, 12, 9, 7, 14, 6] },
-  system: { version: versions[0].version, started: now - 2 * D, steps: [1, 1], data: 9.4e6, place: "eu", errors: [] },
+  system: { version: versions[0].version, admin: admins[0].version, started: now - 2 * D, steps: [1, 1], data: 9.4e6, place: "eu", errors: [] },
   restore: { from: now - 24 * D, undo: null },
-  releases: [{ at: now - 2 * D, version: versions[0].version, was: versions[1].version }, { at: now - 24 * D, version: versions[1].version, was: null }], versions,
+  releases: [{ at: now - 2 * D, version: versions[0].version, was: versions[1].version, admin: admins[0].version }, { at: now - 24 * D, version: versions[1].version, was: null, admin: null }], versions, admins,
   log: [{ at: now - 5 * H, what: "Connected an Anthropic key", who: "" }, { at: now - 7 * D, what: "Paused", who: "@leo" }, { at: now - 9 * D, what: "Made a password reset for", who: "@tom" }, { at: now - 22 * D, what: "Made an invite code", who: "" }],
 }
 const stamp = (h: number) => { const d = new Date((now - h * H) * 1000); return d.toLocaleDateString("sv") + " " + d.toLocaleTimeString("sv") }

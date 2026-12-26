@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Tip } from "@/components/ui/tip"
 import { Sheet } from "@/components/ui/drawer"
 import { HIDDEN, day, get, readiness, save, saveAll, total, useStore, type Day, type Kind } from "@/lib/store"
-import { personal, who } from "@/lib/account"
+import { canConnect, personal, who } from "@/lib/account"
 import { HIGH, LOW, bmi, last, words } from "@/lib/body"
 import { goalLine } from "./weight"
 import { fresh } from "./coach"
@@ -106,7 +106,7 @@ function facts(d: Day) {
 }
 const TONES: Record<string, Tone> = { steps: "move", calories: "move", sleep: "rest", battery: "rest", hrv: "rest", stress: "rest" }
 function statHead(id: string): Head {
-  if (!personal && id in DRINKS) return drinkHead(id as Kind)
+  if (!personal && id in DRINKS) return { ...drinkHead(id as Kind), own: true }
   const d = day(shift), f = facts(d)[id as "steps"], none = f.value == null, own = id === "sleep" && day(0).sleep != null, low = f.say[0].toLowerCase() + f.say.slice(1)
   return { tone: TONES[id] ?? "app", name: STATS[id].name, tip: id, icon: CARDS[id].icon, value: none ? "No data yet" : typeof f.value === "number" ? num(f.value) + (f.unit ? " " + f.unit : "") : f.value, part: none ? null : f.part,
     line: none ? undefined : shift && !own ? `${dayMonth(d.date)}: ${low}` : id === "sleep" || id === "hrv" ? `Last night, ${low}` : f.say[0].toUpperCase() + f.say.slice(1) }
@@ -185,8 +185,8 @@ export function Today() {
     <Page title={name ? `Hi ${name}` : "Today"} head={{ tone: "app", say: empty || shift ? undefined : advice() }}>
       {who()?.notice && <p role="status" className="rounded-2xl bg-secondary px-4 py-3 text-[15px] text-secondary-foreground wrap-anywhere">{who()!.notice}</p>}
       {!personal && !empty && !shift && <QuietCard />}
-      {who()?.watch && s.synced && Date.now() / 1000 - s.synced > 86400 && <p className="rounded-2xl bg-alert px-4 py-3 text-[15px]">No new data for a day. Open your tracker's phone app and let it sync.</p>}
-      {empty ? <a href="#tracker" className="flex items-center gap-3 rounded-3xl bg-secondary px-5 py-4 text-secondary-foreground"><span className="grow"><span className="block font-semibold">Connect your tracker</span><span className="block text-[15px]">These cards then fill in by themselves.</span></span><ChevronRight aria-hidden className="size-5 shrink-0" /></a>
+      {who()?.trackerBad ? <a href="#tracker" className="flex items-center gap-3 rounded-2xl bg-alert px-4 py-3 text-[15px]"><span className="grow">No new data arrives, because your tracker needs a new key.</span><ChevronRight aria-hidden className="size-5 shrink-0" /></a> : who()?.watch && s.synced && Date.now() / 1000 - s.synced > 86400 && <p className="rounded-2xl bg-alert px-4 py-3 text-[15px]">No new data for a day. Open your tracker's phone app and let it sync.</p>}
+      {empty ? <a href="#tracker" className="flex items-center gap-3 rounded-3xl bg-secondary px-5 py-4 text-secondary-foreground"><span className="grow">{who()?.watch ? <><span className="block font-semibold">Your data is on its way</span><span className="block text-[15px]">The first numbers take a minute or two.</span></> : canConnect() ? <><span className="block font-semibold">Connect your tracker</span><span className="block text-[15px]">These cards then fill in by themselves.</span></> : <><span className="block font-semibold">Trackers cannot connect yet</span><span className="block text-[15px]">Until then, add your sleep, weight and drinks here yourself.</span></>}</span><ChevronRight aria-hidden className="size-5 shrink-0" /></a>
         : shift > 0 && <p className="rounded-2xl bg-secondary px-4 py-3 text-[15px] text-secondary-foreground">Your data ends on {longDate(d.date)}, so these are the numbers for that day.</p>}
       <Cards d={d} />
       <Button asChild variant="ghost"><a href="#today-edit"><SlidersHorizontal className="size-4.5" />Edit this screen</a></Button>

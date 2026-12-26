@@ -55,7 +55,7 @@ export function coachPrompt(q: string, before: Before[], about?: Insight) {
   const r = readiness(), s = get(), [m, v] = weekIntensity(0)
   const data = {
     ...about_(),
-    sampleData: !s.server, today: `${weekday(TODAY)} ${key(TODAY)}`, readiness: r.score, trainingVsUsual: +r.ratio.toFixed(2),
+    sampleData: !s.server, today: `${weekday(TODAY)} ${key(TODAY)}`, readiness: r.score, trainingVsUsual: r.ratio == null ? null : +r.ratio.toFixed(2),
     days: Array.from({ length: 14 }, (_, i) => day(13 - i)).map((d) => ({ ...when(d.date), sleepH: d.sleep && +d.sleep.toFixed(1), hrv: d.hrv, restingHr: d.rhr, stress: d.stress, steps: d.steps, caloriesBurned: total(d) })),
     workouts: s.acts.filter((a) => daysAgo(a.date) < 14).map((a) => ({ ...when(a.date), sport: a.sport, ...(personal ? { title: a.title } : {}), min: Math.round(a.min), avgHr: a.hr, km: a.km })),
     intensityMinutesThisWeek: m + v, goals: Object.entries(s.goals).filter(([k]) => GOALS[k] && k !== "water").map(([k, t]) => ({ goal: GOALS[k].name, per: GOALS[k].per, target: t, now: GOALS[k].now() })),

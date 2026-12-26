@@ -1,10 +1,10 @@
-# Panafit: technical documentation
+# PanaFit: technical documentation
 
-For people who want to understand, change or run Panafit. It describes version 0.16.0.
+For people who want to understand, change or run PanaFit. It describes version 0.17.0.
 
 ## Overview
 
-Panafit is one web app, one Worker and many small databases. There is no server to look after.
+PanaFit is one web app, one Worker and many small databases. There is no server to look after.
 
 ```mermaid
 flowchart LR
@@ -81,12 +81,17 @@ This is the best place to start. A source turns something foreign into the days,
 
 **A connection that brings new data by itself**
 
-There is none yet, so the first one also builds the way for the others. The plan:
+The first one works: the owner's own Garmin, in `worker/src/trackers.ts`. It uses Garmin's Personal API and a key that Garmin gives everybody for their own data. Garmin allows that key only for one's own use, so the Hub accepts it from the owner and refuses it from members. Whoever runs their own copy can use their own key there.
 
-1. The member allows it on the page of the service (OAuth 2.0 with PKCE). Panafit never sees a password of another service.
-2. The tokens are kept in the member's own database. Deleting the health data deletes them too.
-3. The service calls `/api/hook/<service>` when there is something new, or the Hub asks once an hour.
-4. A function turns the answer into the same `days`, `acts` and `weights`, and `Member.import` stores them.
+1. The Hub encrypts the access (AES-256-GCM, with a key made from its own secret) and hands it to the member's database, table `link`. Neither database is enough to read it.
+2. `Member.sync` reads the last week once an hour, and when somebody opens the app. The first time it also loads the history, newest first, up to three empty months.
+3. A service returns the same `days`, `acts` and `weights` as a file, and `Member.import` stores them. What somebody typed in wins over the tracker.
+4. When the service refuses the access, the app asks for a new one. When the service has a problem, the pauses get longer, up to six hours.
+5. Disconnecting deletes the access and keeps the data. Taking back consent or deleting the account deletes both.
+
+For members, a service needs OAuth 2.0 with PKCE: they allow it on the page of the service, and PanaFit never sees a password. Add a `Service` to `trackers.ts`, and check its terms first. Many ask for an approval, and some forbid publishing their documentation.
+
+**Naming the source.** Garmin's API brand guidelines ask for its name below the title of every page that shows its data or something made from it, and in exports. `From` in `web/src/components/head.tsx` does that, and the download has the field `dataFrom`.
 
 Names of services appear only where a member picks one, and all are treated alike.
 
@@ -130,6 +135,9 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 - **Deleting** an account or taking back consent deletes the database at once. Cloudflare can restore it for 30 days. Keeper remembers the deletion, so a restore does not bring it back.
 - **The pages** load nothing from other companies. The rules for the browser are in `worker/pages.mjs`.
 
+- **Access to a tracker** is encrypted by the Hub and stored with the member, never shown again, and never written to the log or the download.
+- **A breach** is reported to the data protection commissioner within 72 hours, as the GDPR asks, and to a connected service within the time its contract sets. For Garmin's developer program that is 24 hours.
+
 Found a weakness? See `SECURITY.md`.
 
 ## The API
@@ -145,8 +153,9 @@ All answers are JSON. Errors are `{ "error": "a sentence for the person" }`. The
 | `POST /api/state`, `weight`, `sleep`, `drink`, `insight`, `import`, `used` | What a member adds or changes |
 | `POST /api/coach`, `chat`, `GET /api/job/<id>` | The coach, and its answer while it is written |
 | `/api/admin`, `/api/admin/...` | The administration page, for the owner only |
+| `GET`, `POST /api/tracker` | The connected tracker: connect, sync now, disconnect |
 | `POST /api/oops` | A fault on somebody's phone, without what was on the screen |
-| `GET /health` | `{ ok, version }` |
+| `GET /health` | `{ ok, version, admin }`: the numbers of the app and of the administration page |
 
 ## Settings
 
@@ -175,6 +184,7 @@ Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 le
 | `mail.py` | Codes and links by email |
 | `stats.py` | Statistics, the debug log, going back in time |
 | `owner.py` | The administration page, the key and the models |
+| `tracker.py` | A connected tracker, against a stand-in for Garmin |
 | `weekly.py`, `same.py` | A year of Sundays, and both versions of the insights |
 | `health.py`, `drinks.py`, `sports.py` | Scores, drinks and sports |
 | `demo.py`, `ui.py`, `ui*.py`, `wt.py`, `stale.py`, `anon.py` | The app in a browser |

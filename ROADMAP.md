@@ -4,24 +4,27 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 
 | Goal | What it means | Done |
 |---|---|---|
-| Online | Website and app run at Cloudflare, and the first account works. | 3 of 4 |
-| First tracker | A member connects a tracker, and new data arrives by itself. | 0 of 4 |
-| Closed beta | 25 people use it, and what they say decides what comes next. | 5 of 6 |
+| Online | Website and app run at Cloudflare, and the first account works. | 3 of 5 |
+| First tracker | A member connects a tracker, and new data arrives by itself. | 2 of 8 |
+| Closed beta | 25 people use it, and what they say decides what comes next. | 7 of 8 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
 
 - [ ] Move to Cloudflare: check everything on the real server
-- [ ] Connect the first tracker. Garmin comes first. Its developer program has to approve Panafit
+- [ ] Let members connect a Garmin. The connection exists and works for the owner. For members, Garmin has to approve PanaFit first
+- [ ] Check the connection with a real watch. As soon as the owner has connected one
 
 ## Next
 
-- [ ] Read health data from the phone: Health Connect or Apple Health **Help is welcome.**
+- [ ] Repair the small things found while testing the live app
+- [ ] Fitbit and Pixel Watch, through Google Health
+- [ ] Apple Health: find a way without an app in the store. Apple shares health data only with apps on the phone **Help is welcome.**
 - [ ] Import files from more services **Help is welcome.**
 
 ## Later
 
-- [ ] More trackers: Fitbit, Polar, Withings, Oura and others **Help is welcome.**
+- [ ] More trackers: Polar, Withings, Oura and others **Help is welcome.**
 - [ ] More languages **Help is welcome.**
 - [ ] A short message in the morning with the advice of the day **Help is welcome.**
 - [ ] Run a copy without Cloudflare, on your own machine **Help is welcome.**
@@ -36,7 +39,11 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] Technical documentation and roadmap
 - [x] New server for Cloudflare, with all data in the EU
 - [x] Bring data back to any minute of the last 30 days
+- [x] Connect and sync your own Garmin, every hour (tested with made-up data)
+- [x] Every page names the tracker its data comes from
 - [x] Confirm email addresses, and choose a new password by email
-- [x] Pages for Pana Labs and Panafit
+- [x] Readiness needs more than one good signal, and finished sessions count toward goals
+- [x] The administration page has its own version and changelog
+- [x] Pages for PanaLabs and PanaFit
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

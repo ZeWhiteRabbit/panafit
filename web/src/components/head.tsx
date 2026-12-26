@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ChevronLeft, type LucideIcon } from "lucide-react"
 import { useMe } from "@/lib/account"
+import { useStore } from "@/lib/store"
 import { Tip } from "@/components/ui/tip"
 import { clamp, cn } from "@/lib/utils"
 
@@ -11,7 +12,7 @@ export const TONE: Record<Tone, { background: string; color: string; ring: strin
   rest: { background: "var(--rest-head)", color: "#fff", ring: "#ffb627" }, body: { background: "var(--body-head)", color: "#fff", ring: "#ffb627" },
 }
 /** One name, one value and one ring. Everything else belongs on the page below. */
-export type Head = { tone: Tone; name?: string; href?: string; tip?: string; value?: string; line?: string; part?: number | null; text?: string; icon?: React.ComponentType<any>; say?: { text: string; why: string; tip: string } }
+export type Head = { tone: Tone; name?: string; href?: string; tip?: string; value?: string; line?: string; part?: number | null; text?: string; icon?: React.ComponentType<any>; say?: { text: string; why: string; tip: string }; /** Nothing here comes from a tracker. */ own?: boolean }
 
 /** A ring that is closed as far as the value is. Without a goal it stays an empty frame for the picture. */
 export function HeadRing({ part, text, icon: I, color, card }: { part?: number | null; text?: string; icon?: React.ComponentType<any>; color: string; card?: boolean }) {
@@ -28,6 +29,11 @@ export function useBar(ref: React.RefObject<HTMLElement | null>, on: unknown) {
     const c = getComputedStyle(ref.current).backgroundColor; m.forEach((x) => (x.content = c))
     return () => m.forEach((x, i) => (x.content = was[i]))
   }, [on])
+}
+/** Services like Garmin ask that their name stands right below the title wherever their data, or something made from it, is shown. */
+export function From({ className }: { className?: string }) {
+  const { from } = useStore()
+  return from.length ? <span className={cn("block text-[14px] leading-snug", className)}>With data from {from.join(" and ")}</span> : null
 }
 export const Note = React.createContext("")                                 // what the server has to say, on top of every page
 
@@ -46,6 +52,7 @@ export function Top({ title, tip, back, head: h }: { title: string; tip?: string
           {h.value && <p className={cn("mt-1 leading-none font-semibold", size)}>{h.value}</p>}{h.line && <p className="mt-2 text-[15px] leading-snug">{h.line}</p>}</div>
         <HeadRing part={h.part} text={h.text} icon={h.icon} color={t.ring} />
       </div>}
+      {!h.own && <From className="mt-2.5" />}
     </header>
   )
 }

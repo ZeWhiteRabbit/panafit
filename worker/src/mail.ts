@@ -1,6 +1,6 @@
 import { APP, Refuse, type Env } from "./env"
 
-/** The only two emails Panafit sends: a code that confirms an address, and a link for a new password. No newsletters, no pictures, no tracking. */
+/** The only two emails PanaFit sends: a code that confirms an address, and a link for a new password. No newsletters, no pictures, no tracking. */
 type Mail = { subject: string; lead: string; code: string; link?: [string, string]; end: string }
 export const pinMail = (pin: string): Mail => ({ subject: `${pin} is your ${APP} code`, lead: "Type this code to confirm your email address:", code: pin, end: "It works for 30 minutes. If you did not ask for it, you can ignore this email." })
 export const resetMail = (code: string, base: string): Mail => ({ subject: `Your new ${APP} password`, lead: "Somebody asked for a new password for your account. If it was you, open this link:", code, link: ["Choose a new password", `${base}/#reset-${code}`], end: "The link works once, for one hour. If it was not you, ignore this email. Your password stays as it is." })

@@ -1,13 +1,14 @@
 import * as React from "react"
 import { ChevronRight } from "lucide-react"
 import { Area2, Card, H2, KV, Meter, Page, Quiet } from "@/components/kit"
+import { From } from "@/components/head"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/drawer"
 import { Tip } from "@/components/ui/tip"
 import { OWN, Signals, readyHead } from "./ready"
 import { clearChat, day, feedback, get, keepChat, planWeek, readiness, save, useStore, type Insight } from "@/lib/store"
-import { personal, useMe } from "@/lib/account"
+import { canConnect, personal, useMe } from "@/lib/account"
 import { ask, changeWeek, coachPrompt, errorText, own } from "@/lib/ai"
 import { LEARN, learned } from "@/lib/quiet"
 import { cn, DOW, clamp, dayMonth, daysAgo, hm, key, longDate, num, parseDay } from "@/lib/utils"
@@ -104,7 +105,7 @@ export function Insights() {
     <Page title="Insights" tip="insight" head={readyHead()}>
       <CoachTabs on="insights" />
       {s.week && <section className="grid gap-1 rounded-3xl bg-secondary px-5 py-4.5 text-secondary-foreground"><h2 className="text-base">Week to {longDate(parseDay(s.week.made))}</h2><p className="text-[15px]">{s.week.text}</p></section>}
-      {none ? <Card><H2>Insights need your data</H2><p className="text-[15px] text-muted-foreground">The app looks for patterns in your own sleep, stress and training. The first signs can show up about three weeks after you connect.</p><Button asChild><a href="#tracker">Connect your tracker</a></Button></Card>
+      {none ? <Card><H2>Insights need your data</H2><p className="text-[15px] text-muted-foreground">The app looks for patterns in your own sleep, stress and training. The first signs can show up about three weeks after you connect.</p>{canConnect() ? <Button asChild><a href="#tracker">Connect your tracker</a></Button> : <Button asChild variant="secondary"><a href="#tracker">See what comes next</a></Button>}</Card>
         : !mine.length && <Learning n={n} />}
       {now.length > 0 && <><h2 className={head}>This week</h2>{now.map((i) => <Item key={i.id} i={i} isNew={isNew(i)} />)}</>}
       {mine.length > 0 && <><h2 className={cn(head, "flex items-center gap-1.5")}>Your patterns<Tip id="sure" /></h2>{mine.map((i) => <Item key={i.id} i={i} isNew={isNew(i)} />)}{!mine.some(isNew) && !now.length && <Quiet className="px-1.5">Nothing new this week. {mine.length === 1 ? "This pattern still holds." : "These patterns still hold."}</Quiet>}</>}
@@ -121,7 +122,7 @@ export function InsightPage({ id }: { id: number }) {
   const dec = i.bars.some((b) => !Number.isInteger(b.value)) ? (i.unit === "m" ? 2 : 1) : 0
   const val = (v: number) => (i.unit === "h" ? hm(v) : `${v.toFixed(dec)}${i.unit ? " " + i.unit : ""}`)
   return (
-    <Page title={i.title} back={["insights", "Insights"]}>
+    <Page title={i.title} sub={<From />} back={["insights", "Insights"]}>
       <Card><p>{i.text}</p>{i.bars.map((b, k) => <div key={k} className="grid gap-1.5"><div className="flex items-baseline justify-between gap-3 text-[15px]"><span>{b.label}</span><span className="text-xl font-semibold whitespace-nowrap">{val(b.value)}</span></div><div className="h-5.5 overflow-hidden rounded-lg bg-background"><div className="h-full rounded-lg" style={{ width: `${clamp((b.value / hi) * 92, 2, 100)}%`, background: i.area === "Health" ? "var(--rest)" : "var(--move)", opacity: k ? 0.45 : 1 }} /></div>{b.n && <span className="text-[13px] text-muted-foreground">{b.n}</span>}</div>)}</Card>
       {i.gone && <p className="rounded-2xl bg-secondary px-4 py-3 text-[15px] text-secondary-foreground">The app no longer sees this in your data since {dayMonth(parseDay(i.gone))}. That can happen when your habits change, or when it was chance.</p>}
       {!i.gone && <Card className="gap-2"><div className="flex items-center gap-1.5"><Sure i={i} />{!i.live && <Tip id="sure" />}</div><p className="text-[15px] text-muted-foreground">Based on {i.based}. {i.why}</p>

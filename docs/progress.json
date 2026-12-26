@@ -1,30 +1,192 @@
 {
-  "about": "The one place where the state of the project is written down. tools/progress.py makes ROADMAP.md from it. The dashboard and the website read it too.",
-  "updated": "2026-12-26",
-  "goals": [
-    {"id": "live", "name": "Online", "text": "Website and app run at Cloudflare, and the first account works."},
-    {"id": "data", "name": "First tracker", "text": "A member connects a tracker, and new data arrives by itself."},
-    {"id": "beta", "name": "Closed beta", "text": "25 people use it, and what they say decides what comes next."},
-    {"id": "open", "name": "Open project", "text": "Anybody can read the code, run a copy and take part."}
-  ],
-  "items": [
-    {"id": "app", "goal": "beta", "state": "done", "title": "The app: Today, workouts, goals, coach, plans and weekly insights"},
-    {"id": "accounts", "goal": "beta", "state": "done", "title": "Accounts with invite codes, consent, data export and deletion"},
-    {"id": "score", "goal": "beta", "state": "done", "title": "Training readiness and Health Score"},
-    {"id": "admin", "goal": "beta", "state": "done", "title": "Administration page: members, statistics, AI key, versions"},
-    {"id": "licence", "goal": "open", "state": "done", "title": "Open source licence (AGPL-3.0) and rules for taking part"},
-    {"id": "docs", "goal": "open", "state": "done", "title": "Technical documentation and roadmap"},
-    {"id": "worker", "goal": "live", "state": "done", "title": "New server for Cloudflare, with all data in the EU"},
-    {"id": "restore", "goal": "live", "state": "done", "title": "Bring data back to any minute of the last 30 days"},
-    {"id": "selfreset", "goal": "beta", "state": "done", "title": "Confirm email addresses, and choose a new password by email"},
-    {"id": "site", "goal": "live", "state": "done", "title": "Pages for Pana Labs and Panafit"},
-    {"id": "check-live", "goal": "live", "state": "now", "who": "claude", "title": "Move to Cloudflare: check everything on the real server"},
-    {"id": "garmin", "goal": "data", "state": "now", "who": "claude", "title": "Connect the first tracker", "note": "Garmin comes first. Its developer program has to approve Panafit"},
-    {"id": "second", "goal": "data", "state": "next", "who": "anyone", "title": "Read health data from the phone: Health Connect or Apple Health"},
-    {"id": "csv", "goal": "data", "state": "next", "who": "anyone", "title": "Import files from more services"},
-    {"id": "polar", "goal": "data", "state": "later", "who": "anyone", "title": "More trackers: Fitbit, Polar, Withings, Oura and others"},
-    {"id": "languages", "goal": "open", "state": "later", "who": "anyone", "title": "More languages"},
-    {"id": "notify", "goal": "beta", "state": "later", "who": "anyone", "title": "A short message in the morning with the advice of the day"},
-    {"id": "selfhost", "goal": "open", "state": "later", "who": "anyone", "title": "Run a copy without Cloudflare, on your own machine"}
-  ]
+ "about": "The one place where the state of the project is written down. tools/progress.py makes ROADMAP.md from it. The dashboard and the website read it too.",
+ "updated": "2026-12-26",
+ "goals": [
+  {
+   "id": "live",
+   "name": "Online",
+   "text": "Website and app run at Cloudflare, and the first account works."
+  },
+  {
+   "id": "data",
+   "name": "First tracker",
+   "text": "A member connects a tracker, and new data arrives by itself."
+  },
+  {
+   "id": "beta",
+   "name": "Closed beta",
+   "text": "25 people use it, and what they say decides what comes next."
+  },
+  {
+   "id": "open",
+   "name": "Open project",
+   "text": "Anybody can read the code, run a copy and take part."
+  }
+ ],
+ "items": [
+  {
+   "id": "app",
+   "goal": "beta",
+   "state": "done",
+   "title": "The app: Today, workouts, goals, coach, plans and weekly insights"
+  },
+  {
+   "id": "accounts",
+   "goal": "beta",
+   "state": "done",
+   "title": "Accounts with invite codes, consent, data export and deletion"
+  },
+  {
+   "id": "score",
+   "goal": "beta",
+   "state": "done",
+   "title": "Training readiness and Health Score"
+  },
+  {
+   "id": "admin",
+   "goal": "beta",
+   "state": "done",
+   "title": "Administration page: members, statistics, AI key, versions"
+  },
+  {
+   "id": "licence",
+   "goal": "open",
+   "state": "done",
+   "title": "Open source licence (AGPL-3.0) and rules for taking part"
+  },
+  {
+   "id": "docs",
+   "goal": "open",
+   "state": "done",
+   "title": "Technical documentation and roadmap"
+  },
+  {
+   "id": "worker",
+   "goal": "live",
+   "state": "done",
+   "title": "New server for Cloudflare, with all data in the EU"
+  },
+  {
+   "id": "restore",
+   "goal": "live",
+   "state": "done",
+   "title": "Bring data back to any minute of the last 30 days"
+  },
+  {
+   "id": "owngarmin",
+   "goal": "data",
+   "state": "done",
+   "title": "Connect and sync your own Garmin, every hour (tested with made-up data)"
+  },
+  {
+   "id": "source",
+   "goal": "data",
+   "state": "done",
+   "title": "Every page names the tracker its data comes from"
+  },
+  {
+   "id": "selfreset",
+   "goal": "beta",
+   "state": "done",
+   "title": "Confirm email addresses, and choose a new password by email"
+  },
+  {
+   "id": "fair",
+   "goal": "beta",
+   "state": "done",
+   "title": "Readiness needs more than one good signal, and finished sessions count toward goals"
+  },
+  {
+   "id": "adminver",
+   "goal": "beta",
+   "state": "done",
+   "title": "The administration page has its own version and changelog"
+  },
+  {
+   "id": "site",
+   "goal": "live",
+   "state": "done",
+   "title": "Pages for PanaLabs and PanaFit"
+  },
+  {
+   "id": "check-live",
+   "goal": "live",
+   "state": "now",
+   "who": "claude",
+   "title": "Move to Cloudflare: check everything on the real server"
+  },
+  {
+   "id": "qa",
+   "goal": "live",
+   "state": "next",
+   "who": "claude",
+   "title": "Repair the small things found while testing the live app"
+  },
+  {
+   "id": "garmin",
+   "goal": "data",
+   "state": "now",
+   "who": "claude",
+   "title": "Let members connect a Garmin",
+   "note": "The connection exists and works for the owner. For members, Garmin has to approve PanaFit first"
+  },
+  {
+   "id": "realgarmin",
+   "goal": "data",
+   "state": "now",
+   "who": "claude",
+   "title": "Check the connection with a real watch",
+   "note": "As soon as the owner has connected one"
+  },
+  {
+   "id": "fitbit",
+   "goal": "data",
+   "state": "next",
+   "who": "claude",
+   "title": "Fitbit and Pixel Watch, through Google Health"
+  },
+  {
+   "id": "second",
+   "goal": "data",
+   "state": "next",
+   "who": "anyone",
+   "title": "Apple Health: find a way without an app in the store",
+   "note": "Apple shares health data only with apps on the phone"
+  },
+  {
+   "id": "csv",
+   "goal": "data",
+   "state": "next",
+   "who": "anyone",
+   "title": "Import files from more services"
+  },
+  {
+   "id": "polar",
+   "goal": "data",
+   "state": "later",
+   "who": "anyone",
+   "title": "More trackers: Polar, Withings, Oura and others"
+  },
+  {
+   "id": "languages",
+   "goal": "open",
+   "state": "later",
+   "who": "anyone",
+   "title": "More languages"
+  },
+  {
+   "id": "notify",
+   "goal": "beta",
+   "state": "later",
+   "who": "anyone",
+   "title": "A short message in the morning with the advice of the day"
+  },
+  {
+   "id": "selfhost",
+   "goal": "open",
+   "state": "later",
+   "who": "anyone",
+   "title": "Run a copy without Cloudflare, on your own machine"
+  }
+ ]
 }

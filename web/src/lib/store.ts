@@ -18,17 +18,18 @@ export type Kind = "water" | "caffeine" | "alcohol" | "nicotine"
 /** n is millilitres of water, milligrams of caffeine, grams of pure alcohol, or how many times nicotine was used. what is the nicotine product. */
 export type Drink = { id: number; at: string; kind: Kind; n: number; what?: string }
 export type Weigh = { date: string; kg: number }
-type Ready = { score: number | null; parts: { name: string; max: number; share: number | null; value: string }[]; ratio: number; head: string; why: string }
+/** one: only one of the three signals of the night is known. */
+type Ready = { score: number | null; parts: { name: string; max: number; share: number | null; value: string }[]; ratio: number | null; head: string; why: string; one?: boolean }
 type Saved = { days: number; done: Record<string, 0 | 1>; sports: string[]; goals: Record<string, number>; plan: Plan | null; planPrev: Plan | null; draft: Plan | null; seen: number; goal: string; event: string; limit: number; around: string; theme: string; maxhr: number; height: number; weightGoal: { kg: number; from: number; d: string } | null; quiet: { k: string; d: string } | null; planAnswer: string | null; ready: { d: string; r: Ready } | null; todayOrder: string[]; todayHide: string[]; goalOrder: string[]; news: string }
 /** One small change to one week of the plan, suggested on a Sunday. change is null when the plan fits. */
 export type PlanCheck = { made: string; week: string; start: string; change: { text: string; day: number; old: Partial<Session>; new: Session | null; why: string } | null }
 export type Chat = { id: number; at: number; q: string; a: string }
-type State = Saved & { weights: Weigh[]; drinks: Drink[]; hist: Day[]; acts: Act[]; insights: Insight[]; week: { made: string; text: string } | null; planCheck: PlanCheck | null; chat: Chat[]; server: boolean; ownActs: boolean; coach: boolean; of: string; hasData: boolean; synced: number | null; status: { state: string; error: string }; note: string }
+type State = Saved & { weights: Weigh[]; drinks: Drink[]; hist: Day[]; acts: Act[]; insights: Insight[]; week: { made: string; text: string } | null; planCheck: PlanCheck | null; chat: Chat[]; server: boolean; ownActs: boolean; coach: boolean; of: string; hasData: boolean; synced: number | null; /** Services whose data is shown. */ from: string[]; status: { state: string; error: string }; note: string }
 
 /** Cards that wait in the list until someone switches them on. */
 export const HIDDEN = ["nicotine"]
 const DEFAULTS: Saved = { days: 4, done: {}, sports: [...BASE], goals: { int: 150, steps: 10000, acal: 500, n: 4 }, plan: null, planPrev: null, draft: null, seen: 0, goal: "", event: "", limit: 90, around: "", theme: "", maxhr: 0, height: 0, weightGoal: null, quiet: null, planAnswer: null, ready: null, todayOrder: [], todayHide: [...HIDDEN], goalOrder: [], news: "" }
-let state = { ...DEFAULTS, hist: [], acts: [], insights: [], weights: [], drinks: [], chat: [], planCheck: null } as unknown as State
+let state = { ...DEFAULTS, hist: [], acts: [], insights: [], weights: [], drinks: [], chat: [], from: [], planCheck: null } as unknown as State
 const subs = new Set<() => void>()
 export const get = () => state
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, get)
@@ -73,7 +74,7 @@ export function setWeight(date: string, kg: number | null, first = false) {
 /** A night typed in by hand, in hours; null removes it. */
 export function setSleep(date: string, hours: number | null) {
   patch({ hist: state.hist.map((d) => (key(d.date) !== date ? d : hours == null ? (d.own ? { ...d, sleep: undefined, own: undefined } : d) : { ...d, sleep: hours, deep: undefined, own: 1 })), note: "" })
-  settle()
+  if (date === key(TODAY) && state.ready?.d === date) { patch({ ready: null }); settle(); if (!state.ready) save("ready", null) } else settle()      // a corrected night changes today's score
   if (!state.server) return local.set("sleep", { ...(local.get("sleep") ?? {}), [date]: hours })
   post("/api/sleep", { date, hours }).then((r) => { if (!r.ok) throw 0 }).catch(() => patch({ note: "That night was not saved. Check your connection and try again." }))
 }
@@ -129,7 +130,7 @@ export async function load() {
     if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Error("no data")
     const j = await r.json(), drinks: Drink[] = (j.intake ?? []).map(([id, at, kind, n, what]: [number, string, Kind, number, string?]) => ({ id, at, kind, n, what }))
     patch({
-      ...DEFAULTS, ...j.state, server: true, ownActs: true, coach: j.coach, synced: j.synced, status: j.status, week: j.week, planCheck: j.planCheck ?? null, chat: j.chat ?? [], note: "", weights: j.weights ?? [], of: who()?.email ?? "", hasData: j.hasData ?? true,
+      ...DEFAULTS, ...j.state, server: true, ownActs: true, coach: j.coach, synced: j.synced, from: j.from ?? [], status: j.status, week: j.week, planCheck: j.planCheck ?? null, chat: j.chat ?? [], note: "", weights: j.weights ?? [], of: who()?.email ?? "", hasData: j.hasData ?? true,
       ...tidy(j.state ?? {}), drinks, hist: fold(j.days.map((d: any) => ({ ...d, date: parseDay(d.date) })), drinks), insights: j.insights,
       acts: j.acts.map((a: any) => toAct({ ...a, date: new Date(a.date) })),
     })
@@ -139,7 +140,7 @@ export async function load() {
     const saved = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, local.get(k) ?? (DEFAULTS as any)[k]])) as Saved
     const sunday = addDays(TODAY, -((TODAY.getDay()) % 7)), drinks: Drink[] = local.get("drinks") ?? sampleDrinks()
     patch({
-      ...saved, ...tidy(saved), seen: local.get("seen") ?? j.seen ?? 0, drinks, server: false, ownActs: !!own, coach: who()?.ai ?? false, weights: local.get("weights") ?? sampleWeights(), of: who()?.email ?? "", hasData: true, synced: null, status: { state: "", error: "" }, note: "",
+      ...saved, ...tidy(saved), seen: local.get("seen") ?? j.seen ?? 0, drinks, server: false, ownActs: !!own, coach: who()?.ai ?? false, weights: local.get("weights") ?? sampleWeights(), of: who()?.email ?? "", hasData: true, synced: null, from: who()?.tracker === "garmin" ? ["Garmin"] : [], status: { state: "", error: "" }, note: "",
       hist: fold(j.days.map((row: any[], i: number) => { const date = addDays(TODAY, i - n + 1), mine = own_[key(date)]; return { date, ...Object.fromEntries(j.keys.map((k: string, c: number) => [k, row[c]])), ...(mine ? { sleep: mine, deep: undefined, own: 1 } : {}) } }), drinks),
       acts: own ? own.map((a: any, i: number) => toAct({ cal: 0, ...a, id: a.id ?? i + 1, date: new Date(a.date) })) : j.acts.map((a: any) => toAct({ ...a, date: new Date(addDays(TODAY, -a.date).getTime() + 7.17 * 36e5) })),
       insights: j.insights.map((x: any) => ({ ...x, made: key(addDays(sunday, -7 * x.back)), first: key(addDays(sunday, -7 * x.since)), checked: key(sunday), ...(x.over != null ? { gone: key(addDays(sunday, -7 * x.over)) } : {}), fb: fb[x.id] ?? null })),
@@ -166,7 +167,7 @@ export function weekIntensity(w: number): [number, number] {
 }
 
 export const loadRatio = () => { const base = loadSum(7, 35) / 4; return base ? loadSum(0, 7) / base : 1 }
-/** In Panafit the score is set once a day, when the night's sleep has arrived. So the plan does not move under you later. */
+/** In PanaFit the score is set once a day, when the night's sleep has arrived. So the plan does not move under you later. */
 function settle() {
   dress()
   if (personal || day(0).sleep == null || state.ready?.d === key(TODAY)) return
@@ -181,31 +182,37 @@ export async function refresh() {
 }
 export function readiness(): Ready {
   if (!personal && state.ready?.d === key(TODAY)) return state.ready.r
-  return ready(0, loadRatio())
+  return ready(0, trained(0))
+}
+/** The training of the last seven days against the four weeks before, or null while there is no usual yet. */
+function trained(ago: number): number | null {
+  const base = loadSum(ago + 8, ago + 36) / 4
+  return !ago ? (loadSum(7, 35) && state.acts.some((a) => daysAgo(a.date) >= 21) ? loadRatio() : null) : base && state.acts.some((a) => daysAgo(a.date) >= ago + 21) ? loadSum(ago + 1, ago + 8) / base : null
 }
 /** An earlier day, worked out the way it stood that morning: without that day's own training. */
-export const readyOn = (ago: number) => { const base = loadSum(ago + 8, ago + 36) / 4; return ready(ago, base ? loadSum(ago + 1, ago + 8) / base : 1).score }
-function ready(ago: number, ratio: number): Ready {
+export const readyOn = (ago: number) => ready(ago, trained(ago)).score
+function ready(ago: number, ratio: number | null): Ready {
   const d = day(ago), hrv = avg(values("hrv", ago + 1, ago + 28)), rhr = avg(values("rhr", ago + 1, ago + 28))
   const parts: { name: string; max: number; share: number | null; value: string }[] = [
     { name: "Sleep", max: 35, share: d.sleep == null ? null : clamp((d.sleep - 4) / 3.5, 0, 1), value: d.sleep ? hm(d.sleep) : "" },
     { name: "HRV", max: 30, share: d.hrv == null || !hrv ? null : clamp(1 - ((hrv - d.hrv) / hrv) * 3, 0, 1), value: `${d.hrv} ms` },
     { name: "Resting heart rate", max: 15, share: d.rhr == null || !rhr ? null : clamp(1 - (d.rhr - rhr) / 10, 0, 1), value: `${d.rhr} bpm` },
-    { name: "Recent training", max: 20, share: clamp((1.8 - ratio) / 0.7, 0, 1), value: `${Math.round(ratio * 100)}% of usual` },
+    { name: "Recent training", max: 20, share: ratio == null ? null : clamp((1.8 - ratio) / 0.7, 0, 1), value: ratio == null ? "" : `${Math.round(ratio * 100)}% of usual` },
   ]
   const known = parts.filter((p) => p.share != null)
-  const score = parts.slice(0, 3).every((p) => p.share == null) ? null : Math.round((known.reduce((s, p) => s + p.max * p.share!, 0) / known.reduce((s, p) => s + p.max, 0)) * 100)
+  // one bad signal is enough to hold somebody back, but one good signal is not enough to send them out for a hard session
+  const night = parts.slice(0, 3).filter((p) => p.share != null).length, sum = !night ? null : Math.round((known.reduce((s, p) => s + p.max * p.share!, 0) / known.reduce((s, p) => s + p.max, 0)) * 100), one = night === 1, score = one && sum! >= 75 ? null : sum
   const low = [...known].sort((a, b) => b.max * (1 - b.share!) - a.max * (1 - a.share!))[0]
-  const head = score == null ? "No sleep data for last night yet" : score >= 75 ? "Good day to push" : score >= 50 ? "Keep it easy today" : "Take a rest day"
-  const why = score == null ? personal ? "Sync your watch with its phone app. The numbers follow after the next update." : "It needs last night's sleep, HRV or resting heart rate. These arrive by themselves once your tracker is connected." : score >= 90 ? "All your signals are close to normal." : `${low.name} is holding you back most: ${low.value}.`
-  return { score, parts, ratio, head, why }
+  const head = score == null ? (one ? "One signal is not enough for a score" : "No sleep data for last night yet") : score >= 75 ? "Good day to push" : score >= 50 ? "Keep it easy today" : "Take a rest day"
+  const why = score == null && one ? `Your ${night && known[0].name === "HRV" ? "HRV" : known[0].name.toLowerCase()} looks good, but one signal alone cannot say that you are ready for hard training. ${d.hrv == null && d.rhr == null ? "A score also needs your HRV or resting heart rate from a tracker." : "The score starts when your usual values are known."}` : score == null ? personal ? "Sync your watch with its phone app. The numbers follow after the next update." : "It needs last night's sleep, HRV or resting heart rate. These arrive by themselves once your tracker is connected." : score >= 90 ? "All your signals are close to normal." : `${low.name} is holding you back most: ${low.value}.`
+  return { score, parts, ratio, head, why, one }
 }
 
 // ---- goals
 export type GoalDef = { name: string; unit: string; per: "day" | "week"; now: () => number; hist?: (ago: number) => number | undefined }
 export const GOALS: Record<string, GoalDef> = {
   int: { name: "Intensity minutes", unit: "min", per: "week", now: () => { const [a, b] = weekIntensity(0); return a + b } },
-  n: { name: "Workouts", unit: "", per: "week", now: () => weekActs().length },
+  n: { name: "Workouts", unit: "", per: "week", now: () => weekActs().length + byHand().length },
   steps: { name: "Steps", unit: "", per: "day", now: () => day(0).steps || 0, hist: (n) => day(n).steps },
   acal: { name: "Active calories", unit: "kcal", per: "day", now: () => day(0).act || 0, hist: (n) => day(n).act },
   sleep: { name: "Sleep", unit: "h", per: "day", now: () => +(day(0).sleep || 0).toFixed(1), hist: (n) => day(n).sleep },
@@ -222,7 +229,7 @@ export function goalKeys(): string[] {
 /** What someone does lately, a day or a week, over the last four weeks. */
 export function state4weeks(k: string): number | null {
   if (k === "int") return avg([1, 2, 3, 4].map((w) => weekIntensity(w).reduce((a, b) => a + b, 0)))
-  if (k === "n") return between(DOW + 1, DOW + 29).length / 4
+  if (k === "n") return (between(DOW + 1, DOW + 29).length + [1, 2, 3, 4].reduce((q, w) => q + byHand(-w).length, 0)) / 4
   if (k.startsWith("km")) return between(DOW + 1, DOW + 29).filter((a) => a.sport === k.slice(2)).reduce((q, a) => q + a.km, 0) / 4
   const v = nn(Array.from({ length: 28 }, (_, i) => GOALS[k].hist?.(i + 1))); return v.length ? avg(v) : null
 }
@@ -276,4 +283,11 @@ export function week(w = 0): PlanDay[] {
     }
     return { i, date, session, original, eased, done, act }
   })
+}
+/** Sessions that somebody marked as done and no tracker recorded. A recorded workout that fits is the same training, so it counts only once. */
+export function byHand(w = 0): PlanDay[] {
+  const all = week(w), mine = all.filter((d) => d.original && d.done && !d.act && d.date <= TODAY); if (!mine.length) return mine
+  const from = daysAgo(monday(w)), used = new Set(all.map((d) => d.act?.id)), did = state.acts.filter((a) => !used.has(a.id)).map((a) => ({ id: a.id, day: from - daysAgo(a.date), sport: a.sport, min: a.min })).filter((a) => a.day >= 0 && a.day < 7)
+  const hits = matchWeek(mine.map((d) => d.original!), did, from)
+  return mine.filter((d) => hits[d.i] == null)
 }

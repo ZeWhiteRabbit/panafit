@@ -40,7 +40,7 @@ export function Profile() {
         <Line href="#set-news" icon={PartyPopper} color="var(--primary)" title="What's new" sub={`Version ${VERSION}`} badge={unread() ? "New" : ""} />
       </Group>
       <Group title="Connections">
-        <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Trackers and health services" sub={m.watch ? "Connected" : "Not connected yet"} />
+        <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Trackers and health services" sub={m.trackerBad ? "Garmin needs a new key" : m.watch ? "Garmin is connected" : "Not connected yet"} />
         <Line href="#set-coach" icon={Sparkles} color="var(--primary)" title="AI coach" sub={!m.ai ? "Off" : m.aiWeight ? "On, knows your weight goal" : "On"} />
       </Group>
       <Group title="Account">

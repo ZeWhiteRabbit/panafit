@@ -1,12 +1,12 @@
-# Panafit
+# PanaFit
 
-Train hard on the right days. Panafit is a calm web app that turns the health data of your tracker into one clear line a day: push, go easy or rest.
+Train hard on the right days. PanaFit is a calm web app that turns the health data of your tracker into one clear line a day: push, go easy or rest.
 
 - **Free and open source**, without ads or subscriptions. Nobody makes a profit with it.
 - **Private.** Each member has a separate database in the EU. AI is off until you turn it on, and it never gets your name.
 - **Early.** A closed beta with 25 places. Trackers cannot connect by themselves yet: that is what is being built now, see the [roadmap](ROADMAP.md).
 
-[About Panafit](https://www.panalabs.xyz/panafit/) · [Ask for an invite code](mailto:panafit-info@panalabs.xyz) · [What is new](CHANGELOG.md) · [Take part](CONTRIBUTING.md)
+[About PanaFit](https://www.panalabs.xyz/panafit/) · [Ask for an invite code](mailto:panafit-info@panalabs.xyz) · [What is new](CHANGELOG.md) · [Take part](CONTRIBUTING.md)
 
 ## Try it on your computer
 You need Node 22 or newer. Nothing leaves your computer, and all people and numbers are made up.
@@ -46,6 +46,6 @@ tools/test.sh browser   # and the whole app in Chromium (pip install playwright 
 Follow the [deployment guide](docs/deployment-guide.md). You need a Cloudflare account and a domain. You are then responsible for the data of your members, so write your own privacy policy, and let `SOURCE` in `web/src/lib/links.ts` lead to your own code.
 
 ## Licence and names
-The code is under the [GNU Affero General Public License 3.0](LICENSE): if others use your changed version, also over the internet, they must be able to get its source. Work of others is listed in [THIRD_PARTY.md](THIRD_PARTY.md). The names Panafit and Pana Labs and the logo are not part of the licence, so please give your own version another name.
+The code is under the [GNU Affero General Public License 3.0](LICENSE): if others use your changed version, also over the internet, they must be able to get its source. Work of others is listed in [THIRD_PARTY.md](THIRD_PARTY.md). The names PanaFit and PanaLabs and the logo are not part of the licence, so please give your own version another name.
 
-Panafit gives training guidance, not medical advice. It is a personal project of Alexander Panasenko (Pana Labs), independent of the makers of trackers and health services. Names of products belong to their owners.
+PanaFit gives training guidance, not medical advice. It is a personal project of Alexander Panasenko (PanaLabs), independent of the makers of trackers and health services. Names of products belong to their owners.

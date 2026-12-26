@@ -6,24 +6,25 @@ import { Bars, HeartRate } from "@/components/ui/chart"
 import { Choice } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
 import { SPORTS } from "@/lib/sports"
-import { loadSum, loadRatio, useStore, week, type Act } from "@/lib/store"
+import { byHand, loadSum, loadRatio, useStore, week, type Act, type PlanDay } from "@/lib/store"
 import { DOW, daysAgo, dur, longDate, mmss, num, weekday } from "@/lib/utils"
-import { personal, who } from "@/lib/account"
+import { canConnect, personal, who } from "@/lib/account"
 import { dayLabel } from "./today"
 
 const pace = (a: Act) => (!a.km ? null : ["Run", "Walk", "Hike", "Snowshoe"].includes(a.sport) ? [mmss((a.min * 60) / a.km), "Pace per km"] : a.sport === "Swim" ? [mmss((a.min * 6) / a.km), "Per 100 m"] : [((a.km / a.min) * 60).toFixed(1), "km/h"])
 
 export function Workouts() {
   const s = useStore(), [f, setF] = React.useState("All"), [n, setN] = React.useState(20)
-  const kinds = ["All", ...[...SPORTS, "Other"].filter((x) => s.acts.some((a) => a.sport === x))], list = s.acts.filter((a) => f === "All" || a.sport === f)
-  const ch = Math.round((loadRatio() - 1) * 100), base = loadSum(7, 35) > 0, mins = s.acts.filter((a) => daysAgo(a.date) < 7).reduce((q, a) => q + a.min, 0)
+  const hand = Array.from({ length: 9 }, (_, w) => byHand(-w)).flat(), kinds = ["All", ...[...SPORTS, "Other"].filter((x) => s.acts.some((a) => a.sport === x) || hand.some((d) => d.original!.sport === x))]
+  const list: { at: number; act?: Act; day?: PlanDay }[] = [...s.acts.filter((a) => f === "All" || a.sport === f).map((a) => ({ at: a.date.getTime(), act: a })), ...hand.filter((d) => f === "All" || d.original!.sport === f).map((d) => ({ at: d.date.getTime(), day: d }))].sort((a, b) => b.at - a.at)
+  const ch = Math.round((loadRatio() - 1) * 100), base = loadSum(7, 35) > 0, mins = s.acts.filter((a) => daysAgo(a.date) < 7).reduce((q, a) => q + a.min, 0), lately = hand.filter((d) => daysAgo(d.date) < 7).length
   const pts = [7, 6, 5, 4, 3, 2, 1, 0].map((w) => ({ label: w ? `${w}w` : "Now", tip: w ? `${w} week${w > 1 ? "s" : ""} ago` : "Last 7 days", a: loadSum(w * 7, w * 7 + 7) }))
   return (
-    <Page title="Workouts" head={{ tone: "app", name: "Last 7 days", value: mins ? dur(mins) : "No workouts", part: base ? loadRatio() : null, icon: Activity }}>
+    <Page title="Workouts" head={{ tone: "app", name: "Last 7 days", value: mins ? dur(mins) : lately ? `${lately} session${lately > 1 ? "s" : ""} done` : "No workouts", part: base ? loadRatio() : null, icon: Activity }}>
       <Card><H2 className="flex items-center gap-1.5">Training load by week<Tip id="load" /></H2><p className="-mt-1.5 text-[15px]">{!base ? "Not enough recent workouts to compare yet" : Math.abs(ch) < 8 ? "Your last 7 days match your usual load" : `Your last 7 days are ${Math.abs(ch)}% ${ch > 0 ? "above" : "below"} your usual load`}</p><Bars data={pts} label="Training load for the last eight weeks" color="var(--move)" fmt={num} height={170} /><Quiet>Minutes times heart-rate intensity. This is the app's own estimate, not your tracker's own training load.</Quiet></Card>
       <Choice label="Sport" value={kinds.includes(f) ? f : "All"} onChange={(v) => { setF(v); setN(20) }} options={kinds.map((k) => [k, k])} />
-      {list.slice(0, n).map((a) => <a key={a.id} href={"#workout-" + a.id} className="rounded-3xl"><Row sport={a.sport} over={dayLabel(new Date(a.date.getFullYear(), a.date.getMonth(), a.date.getDate()))} title={a.title} sub={[dur(a.min), a.km ? `${a.km} km` : "", a.hr ? `${a.hr} bpm` : ""].filter(Boolean).join(", ")} /></a>)}
-      {!list.length && <Card><p>No workouts yet.</p>{!personal && <Button asChild variant="secondary"><a href="#tracker">Connect your tracker</a></Button>}</Card>}
+      {list.slice(0, n).map(({ act: a, day: d }) => d ? <Row key={"d" + d.date.getTime()} sport={d.original!.sport} over={dayLabel(d.date)} title={d.original!.title} sub={`${dur(d.original!.minutes)} planned, marked as done by you`} /> : a && <a key={a.id} href={"#workout-" + a.id} className="rounded-3xl"><Row sport={a.sport} over={dayLabel(new Date(a.date.getFullYear(), a.date.getMonth(), a.date.getDate()))} title={a.title} sub={[dur(a.min), a.km ? `${a.km} km` : "", a.hr ? `${a.hr} bpm` : ""].filter(Boolean).join(", ")} /></a>)}
+      {!list.length && <Card><p>No workouts yet.</p>{!personal && (canConnect() ? <Button asChild variant="secondary"><a href="#tracker">Connect your tracker</a></Button> : <Quiet>Mark a session as done in your plan, and it shows up here.</Quiet>)}</Card>}
       {list.length > n && <Button variant="secondary" onClick={() => setN(n + 40)}>Show more</Button>}
     </Page>
   )

@@ -1,8 +1,8 @@
-# Panafit: deployment guide
+# PanaFit: deployment guide
 
 Dec 26, 2026 · @Alexander
 
-Panafit and the websites run at Cloudflare. You set this up once, in about 30 minutes, and most of it works from a phone. After that, new versions arrive with one button on GitHub.
+PanaFit and the websites run at Cloudflare. You set this up once, in about 30 minutes, and most of it works from a phone. After that, new versions arrive with one button on GitHub.
 
 ## What you need
 
@@ -90,7 +90,7 @@ Do this only if the domain does not receive email somewhere else. It would cut o
 
 | Address | For |
 | --- | --- |
-| `contact@panalabs.xyz` | Pana Labs, ideas for apps |
+| `contact@panalabs.xyz` | PanaLabs, ideas for apps |
 | `panafit@panalabs.xyz` | Privacy and everything else. Also the sender of the app's emails |
 | `panafit-info@panalabs.xyz` | Questions and invite codes |
 | `panafit-support@panalabs.xyz` | Help with the app |

@@ -1,4 +1,4 @@
-# Started by hand: Actions > Release > Run workflow. Builds and tests main, sets the version tag, and moves the branch "live" to it.
+# Started by hand: Actions > Release > Run workflow. Builds and tests main, sets the version tags, and moves the branch "live" to it.
 # Cloudflare watches "live" and puts what is there online. Nothing else changes "live".
 name: Release
 on:
@@ -21,9 +21,9 @@ jobs:
         with: {node-version: "22"}
       - name: A new version number
         run: |
-          V=$(python3 tools/changelog.py --version)
-          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then echo "::error::Version $V is already released. Add a new version at the top of versions.json."; exit 1; fi
-          echo "V=$V" >> "$GITHUB_ENV"
+          NEW=""; for T in $(python3 tools/changelog.py --tags); do git rev-parse -q --verify "refs/tags/$T" >/dev/null || NEW="$NEW $T"; done
+          if [ -z "$NEW" ]; then echo "::error::Everything is already released. Add a new version at the top of versions.json (the app) or admin-versions.json (the administration page)."; exit 1; fi
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
       - run: tools/secrets.sh
       - run: python3 tools/changelog.py --check
       - run: tools/build.sh
@@ -32,6 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/changelog.py --notes > notes.md
-          gh release create "v$V" --target "$GITHUB_SHA" --title "Panafit $V" --notes-file notes.md --latest
+          python3 tools/changelog.py --notes $NEW > notes.md
+          set -- $NEW; FIRST=$1; shift
+          gh release create "$FIRST" --target "$GITHUB_SHA" --title "$(python3 tools/changelog.py --title $NEW)" --notes-file notes.md --latest
+          for T in "$@"; do git push origin "$GITHUB_SHA:refs/tags/$T"; done
           git push origin "$GITHUB_SHA:refs/heads/live"

@@ -1,4 +1,4 @@
-# Working on Panafit
+# Working on PanaFit
 Read `README.md` and `docs/technical-documentation.md` first. These rules hold for every change, whoever makes it.
 
 ## Everything goes to GitHub
@@ -7,9 +7,9 @@ Read `README.md` and `docs/technical-documentation.md` first. These rules hold f
 - Commit messages say what changed for people, in one plain sentence.
 
 ## Every version has a number and a changelog
-- What members or the owner notice goes into a new entry at the top of `web/src/lib/versions.json`. The app's update window, the News page, the administration page and `CHANGELOG.md` all come from it.
-- Middle number up for something new, last number up for a repair. Then run `tools/changelog.py`. Never edit `CHANGELOG.md` by hand.
-- `tools/release.sh browser` tests and pushes. The owner then starts **Actions > Release** on GitHub, which tests again, sets the tag `vX.Y.Z` and moves the branch `live`. Cloudflare puts `live` online. Only the owner releases, and nobody pushes to `live`.
+- The app and the administration page have their own numbers. What members notice goes to the top of `web/src/lib/versions.json`, and what only the owner notices to the top of `web/src/lib/admin-versions.json`. The update windows, the News page, the Versions page, `CHANGELOG.md` and `CHANGELOG-ADMIN.md` all come from them. Both go online together.
+- Middle number up for something new, last number up for a repair. Then run `tools/changelog.py`. Never edit the changelogs by hand.
+- `tools/release.sh browser` tests and pushes. The owner then starts **Actions > Release** on GitHub, which tests again, sets the tags `vX.Y.Z` and `admin-vX.Y.Z` and moves the branch `live`. Cloudflare puts `live` online. Only the owner releases, and nobody pushes to `live`.
 - A released version is never changed. A mistake is repaired with the next number.
 - What is planned or done goes into `docs/progress.json`. Then run `tools/progress.py`, which writes `ROADMAP.md`.
 
@@ -30,7 +30,9 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 - A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`.
 
 ## Words
-Panafit works with health data in general. Brand names of trackers appear only where somebody picks their own, and all are treated alike.
+PanaFit works with health data in general. Brand names of trackers appear where somebody picks their own, and all are treated alike. The one exception is the line "With data from …" (`From` in `web/src/components/head.tsx`): services like Garmin require it below the title of every page that shows their data or something made from it. Never remove it.
+
+The names are written PanaLabs and PanaFit, in one word with two capitals. Later apps follow the pattern: PanaTravel, PanaFinance. Addresses, repositories and code stay in small letters.
 
 ## Documents
 `docs/` holds copies of the guides that also exist as Claude documents. Change both together.

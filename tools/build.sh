@@ -5,4 +5,4 @@ cd "$(dirname "$0")/.."
 (cd worker && { [ -d node_modules ] || npm ci; })
 tools/pages.sh
 (cd worker && node plain.mjs --check && npm run -s check)
-echo "Panafit $(python3 tools/changelog.py --version) is built"
+echo "PanaFit $(python3 tools/changelog.py --version) is built"

@@ -1,5 +1,5 @@
 name: Idea
-description: Something that would make Panafit more useful.
+description: Something that would make PanaFit more useful.
 labels: [enhancement]
 body:
   - type: textarea

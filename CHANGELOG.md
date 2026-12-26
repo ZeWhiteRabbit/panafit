@@ -1,6 +1,17 @@
-# Changelog
+# PanaFit: changelog
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
+
+## 0.17.0 · 2026-12-26
+**Fair numbers**
+
+- One good night is no longer enough for a high training readiness. One bad night is still enough to slow you down
+- Correct a night you typed in, and your readiness follows
+- A session you mark as done counts toward your workout goal, and shows up under Workouts
+- The app says plainly that members cannot connect trackers yet, and what you can add yourself until then
+- Pages with data from a tracker name the service it comes from
+- The privacy policy says how tracker data is used and how access to it is stored, so you confirm it once more
+- The name is now written PanaFit
 
 ## 0.16.0 · 2026-12-26
 **A new home**
@@ -12,7 +23,7 @@ Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that fi
 - New accounts confirm their email address with a code
 
 ### For the owner
-- No server at home any more: Panafit runs at Cloudflare
+- No server at home any more: PanaFit runs at Cloudflare
 - Bring all data back to any minute of the last 30 days, and undo it
 - Emails to members have a switch on the Overview page. They need Cloudflare's paid plan
 - A new version goes live when you start its release on GitHub
@@ -22,7 +33,7 @@ Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that fi
 **Open source**
 
 ### For members
-- Panafit is open source: you find the link to its code at the end of the settings
+- PanaFit is open source: you find the link to its code at the end of the settings
 - All trackers and health services are listed the same way, with what comes next
 - Body energy is the new name of the card that shows how charged you are
 
@@ -95,7 +106,6 @@ Set MAX_PEOPLE to 25 in the app's YAML, if it still says 10.
 ## 0.9.1 · 2026-12-25
 **Training readiness**
 
-### For members
 - Training readiness is the first card on Today, with its own page
 - Today has fewer titles
 

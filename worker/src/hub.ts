@@ -1,11 +1,12 @@
 import { DurableObject } from "cloudflare:workers"
-import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto"
-import { APP, DAY, Db, POLICY, Refuse, VERSION, VERSIONS, inside, now, upgrade, wall, type Env } from "./env"
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto"
+import { ADMIN, ADMINS, APP, DAY, Db, POLICY, Refuse, VERSION, VERSIONS, inside, now, upgrade, wall, type Env } from "./env"
 import { SYSTEM, anonymous, stream, type Said } from "./ai"
 import type { Restore, Marks } from "./keeper"
 import { deliver, pinMail, resetMail, why } from "./mail"
 import { MEMBER_STEP, type Helper } from "./member"
 import { day as num, iso, isNum, one as words, weekday } from "./num"
+import { Trouble, garmin } from "./trackers"
 import { AI, PRICES, SCREENS, Usage, table } from "./usage"
 import { zip } from "./zip"
 
@@ -26,8 +27,11 @@ const STEPS = [[
   "CREATE TABLE active(day TEXT NOT NULL, person TEXT NOT NULL, PRIMARY KEY(day, person)) WITHOUT ROWID", "CREATE TABLE total(day TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(day, what)) WITHOUT ROWID",
   "CREATE TABLE ask(person TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID", "CREATE TABLE hit(k TEXT NOT NULL, at INTEGER NOT NULL)", "CREATE INDEX hit_k ON hit(k)",
   "CREATE TABLE journal(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, level TEXT NOT NULL, line TEXT NOT NULL)",
+], [
+  "ALTER TABLE release ADD COLUMN admin TEXT",                       // the administration page has its own number since 1.0.0
+  "ALTER TABLE person ADD COLUMN watch TEXT", "ALTER TABLE person ADD COLUMN watch_bad INTEGER",      // the connected service, and whether it refuses the access. The access itself is with the health data, encrypted
 ]]
-type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; history_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
+type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
 type O = Record<string, any>
 type Job = { at: number; done: boolean; person: string; text?: string; error?: string; truncated?: boolean; chat?: number }
 type Ask = { req: Request; path: string; ip: string; q: URLSearchParams; j: O; who?: string }
@@ -79,8 +83,8 @@ export class Hub extends DurableObject<Env> {
     this.key = Buffer.from(this.secret("key"), "hex")
     ctx.blockConcurrencyWhile(async () => {
       await this.afterRestore()
-      const was = this.db.one("SELECT version FROM release ORDER BY id DESC LIMIT 1")?.version ?? null
-      if (was !== VERSION) { this.db.run("INSERT INTO release(at,version,was) VALUES(?,?,?)", now(), VERSION, was); this.write("INFO", `${APP} ${VERSION} runs`, { was }) }
+      const last = this.db.one("SELECT version,admin FROM release ORDER BY id DESC LIMIT 1"), was = last?.version ?? null
+      if (was !== VERSION || last?.admin !== ADMIN) { this.db.run("INSERT INTO release(at,version,was,admin) VALUES(?,?,?,?)", now(), VERSION, was, ADMIN); this.write("INFO", `${APP} ${VERSION} runs, admin ${ADMIN}`, { was, "admin was": last?.admin }) }
       if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 5000)
     })
   }
@@ -224,7 +228,7 @@ export class Hub extends DurableObject<Env> {
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
     return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: !!this.aiKey(), step: this.step(p),
-      watch: !!p.watch_at, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
+      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
   }
   private nameProblem(u: string, pid: string) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return "Use 3 to 20 letters, numbers or underscores."
@@ -244,7 +248,7 @@ export class Hub extends DurableObject<Env> {
     const t = now()
     if (j.health === false) {                                       // withdrawing consent removes the data at once
       await this.keeper().gone(p.id, "health")
-      this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,ai_at=?,goal_at=NULL,plan_at=NULL,watch_at=NULL,history_at=NULL,done_at=NULL,sunday=NULL WHERE id=?", t, p.id)
+      this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,ai_at=?,goal_at=NULL,plan_at=NULL,watch_at=NULL,watch=NULL,watch_bad=NULL,history_at=NULL,done_at=NULL,sunday=NULL WHERE id=?", t, p.id)
       await this.member(p.id).wipe()
       return
     }
@@ -350,8 +354,48 @@ export class Hub extends DurableObject<Env> {
 
   // ---------------------------------------------------------------- every hour
   async alarm() {
-    try { await this.housekeeping() } catch (e) { this.oops(e, "housekeeping") }
-    await this.ctx.storage.setAlarm(Date.now() + 3600e3)
+    let more = false
+    for (const r of this.db.rows("SELECT id FROM person WHERE watch IS NOT NULL AND watch_bad IS NULL AND paused_at IS NULL AND health_at IS NOT NULL")) if (await this.follow(r.id, 3000)) more = true
+    if (now() - (this.setting<number>("tidied") ?? 0) > 3000) {
+      this.set("tidied", now())
+      try { await this.housekeeping() } catch (e) { this.oops(e, "housekeeping") }
+    }
+    await this.ctx.storage.setAlarm(Date.now() + (more ? 5e3 : 3600e3))      // a long history is loaded in pieces of about a minute
+  }
+
+  // ---------------------------------------------------------------- trackers
+  /** The key of a tracker is stored next to the health data, but only the front desk can read it: two databases, and nothing useful in one alone. */
+  private box(pid: string) { return createHmac("sha256", this.key).update("tracker " + pid).digest() }
+  private seal(pid: string, text: string) { const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", this.box(pid), iv); return Buffer.concat([iv, c.update(text, "utf8"), c.final(), c.getAuthTag()]).toString("base64") }
+  private unseal(pid: string, x: string) { const b = Buffer.from(x, "base64"), d = createDecipheriv("aes-256-gcm", this.box(pid), b.subarray(0, 12)); d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString("utf8") }
+  /** One round of syncing for one member. Returns true while there is history left to load. */
+  private async follow(pid: string, age: number): Promise<boolean> {
+    try {
+      const m = this.member(pid), a = await m.access()
+      if (!a || !this.person(pid)?.watch) return false
+      const r = await m.sync(this.unseal(pid, a.access), age)
+      if (!r || !this.person(pid)?.watch) return false
+      if (r.why) this.write("WARN", "tracker " + r.why, { service: a.service, member: this.tag(pid) })
+      if (r.bad) this.db.run("UPDATE person SET watch_bad=1 WHERE id=?", pid)
+      if (r.finished) { this.write("INFO", "tracker history loaded", { service: a.service, member: this.tag(pid) }); this.db.run("UPDATE person SET history_at=COALESCE(history_at,?) WHERE id=?", now(), pid); await this.insights(pid, true) }
+      return r.more
+    } catch (e) { this.oops(e, "tracker"); return false }
+  }
+  private async soon() { const t = await this.ctx.storage.getAlarm(); if (t === null || t > Date.now() + 5e3) await this.ctx.storage.setAlarm(Date.now() + 5e3) }
+  private async tracker(p: Person, j: O) {
+    const m = this.member(p.id)
+    if (j.off === true) { await m.detach(); this.db.run("UPDATE person SET watch=NULL,watch_bad=NULL,watch_at=NULL WHERE id=?", p.id); return }
+    if (j.sync === true) { this.limit("sync:" + p.id, 20, 3600, "That was often enough for now. New data also arrives by itself."); if (p.watch && !p.watch_bad) this.ctx.waitUntil(this.follow(p.id, 60)); return }
+    if (j.service !== "garmin") throw new Refuse(400, "Bad request")
+    if (p.email !== this.owner) throw new Refuse(403, "Garmin cannot connect for members yet.")      // Garmin gives this kind of key for one's own data and one's own use
+    this.limit("key:" + p.id, 10, 3600)
+    const key = String(j.key ?? "").trim().replace(/^ApiKey\s+/i, "")
+    if (!/^[\x21-\x7e]{8,4000}$/.test(key)) throw new Refuse(400, "That does not look like a key. Copy it again from Garmin.")
+    try { await garmin(this.env.GARMIN_BASE).token(key) } catch (e) { throw e instanceof Trouble && e.kind === "key" ? new Refuse(400, "Garmin does not accept this key. Copy it again, or create a new one.") : new Refuse(503, "Garmin could not be reached. Try again in a few minutes.") }
+    await m.attach("garmin", this.seal(p.id, key))
+    this.db.run("UPDATE person SET watch='garmin',watch_bad=NULL,watch_at=? WHERE id=?", now(), p.id)
+    this.write("INFO", "tracker connected", { service: "garmin", member: this.tag(p.id) })
+    this.ctx.waitUntil(this.follow(p.id, 0)); await this.soon()      // the alarm goes on if this object is moved meanwhile
   }
   protected async housekeeping() {
     const t = now(), db = this.db, today = this.today()
@@ -393,7 +437,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return
     for (const g of await keeper.since(r.at)) {
       if (g.what === "all") { for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, g.id); this.db.run("DELETE FROM person WHERE id=?", g.id) }
-      else this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,goal_at=NULL,plan_at=NULL,watch_at=NULL,history_at=NULL,done_at=NULL WHERE id=?", g.id)
+      else this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,goal_at=NULL,plan_at=NULL,watch_at=NULL,watch=NULL,watch_bad=NULL,history_at=NULL,done_at=NULL WHERE id=?", g.id)
       await this.member(g.id).wipe()
     }
     for (const id of r.people) if (!this.person(id)) await this.member(id).wipe()      // joined after that moment, so the account no longer exists
@@ -416,9 +460,9 @@ export class Hub extends DurableObject<Env> {
       settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
       ai: { key: !!key, from: this.secret("ai_key") ? "page" : key ? "secret" : "", last: key.slice(-4), models, prices: Object.fromEntries(Object.values(models).map((m) => [m, this.priceOf(m)])), each: Number(this.env.AI_PER_PERSON_PER_DAY), all: Number(this.env.AI_TOTAL_PER_DAY), days: Array.from({ length: 14 }, (_, i) => per.get(iso(d - 13 + i))?.n ?? 0) },
-      system: { version: VERSION, started: db.one("SELECT at FROM release ORDER BY id DESC LIMIT 1").at as number, steps: [STEPS.length, MEMBER_STEP], data: this.setting("size") ?? this.ctx.storage.sql.databaseSize, place: this.env.JURISDICTION, errors: db.rows("SELECT at,line what FROM journal WHERE level='ERROR' AND at>? ORDER BY id DESC LIMIT 30", t - 7 * DAY).map((e) => ({ at: e.at, what: e.what.split(" | ")[0].slice(0, 160) })) },
+      system: { version: VERSION, admin: ADMIN, started: db.one("SELECT at FROM release ORDER BY id DESC LIMIT 1").at as number, steps: [STEPS.length, MEMBER_STEP], data: this.setting("size") ?? this.ctx.storage.sql.databaseSize, place: this.env.JURISDICTION, errors: db.rows("SELECT at,line what FROM journal WHERE level='ERROR' AND at>? ORDER BY id DESC LIMIT 30", t - 7 * DAY).map((e) => ({ at: e.at, what: e.what.split(" | ")[0].slice(0, 160) })) },
       restore: { from: Math.max(t - BACK * DAY + 3600, db.one("SELECT MIN(at) at FROM release").at), undo: marks && marks.at > t - BACK * DAY ? marks.at : null },
-      releases: db.rows("SELECT at,version,was FROM release ORDER BY id DESC LIMIT 50"), versions: VERSIONS,
+      releases: db.rows("SELECT at,version,was,admin FROM release ORDER BY id DESC LIMIT 50"), versions: VERSIONS, admins: ADMINS,
       log: db.rows("SELECT * FROM log ORDER BY id DESC LIMIT 100").map((r) => ({ at: r.at, what: r.what, who: r.person ? names.get(r.person) ?? "a former member" : "" })),
     }
   }
@@ -494,7 +538,7 @@ export class Hub extends DurableObject<Env> {
   private async debugFile() {
     const v = await this.view(), { errors, ...system } = v.system, { last: _, ...ai } = v.ai, { notice: _n, ...switches } = v.settings, logs = new Map<string, string[]>()
     for (const l of this.lines("SELECT at,level,line FROM journal ORDER BY id")) logs.set(l.day, [...(logs.get(l.day) ?? []), l.text])
-    const about = { version: VERSION, made: new Date().toISOString(), system, errors, ai, switches, settings: { BASE_URL: this.env.BASE_URL, TZ: this.env.TZ, MAX_PEOPLE: this.places, INSIGHTS_HOUR: this.env.INSIGHTS_HOUR }, releases: v.releases,
+    const about = { version: VERSION, admin: ADMIN, made: new Date().toISOString(), system, errors, ai, switches, settings: { BASE_URL: this.env.BASE_URL, TZ: this.env.TZ, MAX_PEOPLE: this.places, INSIGHTS_HOUR: this.env.INSIGHTS_HOUR }, releases: v.releases,
       members: v.members.map((m) => ({ member: m.tag, step: m.step, paused: m.paused, owner: m.owner, "days since here": m.seen ? Math.floor((v.now - m.seen) / DAY) : null })) }
     return zip([["about.json", JSON.stringify(about, null, 1)], ...[...logs].map(([d, l]) => [`logs/panafit-${d}.log`, l.join("\n") + "\n"] as [string, string])])
   }
@@ -532,7 +576,9 @@ export class Hub extends DurableObject<Env> {
       case "/api/me": try { return send(200, { me: this.me(this.who(a)) }) } catch (e) { if (e instanceof Refuse) return send(200, { me: null }); throw e }
       case "/api/username": { const p = this.who(a), n = (a.q.get("u") ?? "").replace(/^@+/, ""); this.limit("name:" + p.id, 80, 600); const why = this.nameProblem(n, p.id); return send(200, { ok: !why, why }) }
       case "/api/data": { const p = this.who(a, true), q = a.q.get("today") ?? "", t = num(this.today()); return send(200, await this.member(p.id).data(/^\d{4}-\d\d-\d\d$/.test(q) && Math.abs(num(q) - t) <= 1 ? q : iso(t), !!p.ai && !!this.aiKey())) }
-      case "/api/fresh": return send(200, { ...(await this.member(this.who(a, true).id).fresh()), notice: this.setting("notice") || "", version: VERSION })      // a tiny question the open app asks every 5 minutes
+      case "/api/tracker": return send(200, { link: await this.member(this.who(a, true).id).link() })
+      case "/api/fresh": { const p = this.who(a, true); if (p.watch && !p.watch_bad) this.ctx.waitUntil(this.follow(p.id, 900)) }      // somebody opened the app: look for this morning's data
+        return send(200, { ...(await this.member(this.who(a, true).id).fresh()), notice: this.setting("notice") || "", version: VERSION })      // a tiny question the open app asks every 5 minutes
       case "/api/export": {
         const p = this.who(a), health = p.health_at ? JSON.parse(await this.member(p.id).export()) : { days: [], workouts: [], weights: [], drinks: [], insights: [], coachChat: [], settings: {} }
         return send(200, JSON.stringify({ app: APP, exported: new Date().toISOString(), account: { email: p.email, name: p.name, dob: p.dob, username: p.username, created: p.created, emailConfirmed: p.email_at, consentHealth: p.health_at, consentAi: !!p.ai, consentAiChanged: p.ai_at, consentAiWeight: !!p.ai_weight, consentAiWeightChanged: p.ai_weight_at, consentAiPatterns: !!p.ai_patterns, consentAiPatternsChanged: p.ai_patterns_at, privacyPolicy: p.policy, privacyPolicyConfirmed: p.policy_at, inviteCode: p.invite, daysUsed: this.db.rows("SELECT day FROM active WHERE person=? ORDER BY day", p.id).map((r) => r.day) }, ...health }, null, 1), file("panafit-data.json"))
@@ -642,6 +688,7 @@ export class Hub extends DurableObject<Env> {
         return send(200, { ok: true, saved })
       }
       case "/api/coach": if (typeof j.prompt !== "string") break; return send(202, this.coach(p, j.prompt.slice(0, 120_000), String(j.question ?? "").slice(0, 600)))
+      case "/api/tracker": await this.tracker(p, j); return send(200, { me: this.me(this.person(p.id)!), link: await m.link() })
       case "/api/chat": if (j.clear !== true) break; await m.clearChat(); return send(200, OK)
     }
     throw new Refuse(404, "Not found")
