@@ -11,7 +11,7 @@ Panafit and the websites run at Cloudflare. You set this up once, in about 30 mi
 - An email address for your own account in the app, called the owner address below
 - Optional: an Anthropic API key from the Claude Console, with a spend limit, because you pay for everyone's use
 
-**Already done on 26 December 2026:** the Workers Paid plan, email for panalabs.xyz in both directions, and the four addresses.
+**Already done on 26 December 2026:** the first release, the app and both websites online, the Workers Paid plan, email for panalabs.xyz in both directions, the four addresses, and the secret `OWNER_EMAIL`. What is left starts at `OWNER_CODE` under **Your secrets**.
 
 Type keys, codes and passwords only into Cloudflare or the app, never into a chat or a file in a repository. Menu names were checked in Cloudflare's documentation in December 2026. They can change.
 
@@ -32,16 +32,16 @@ In the Cloudflare dashboard, open **panalabs.xyz > DNS > Records**.
 
 1. In the Cloudflare dashboard, open **Compute > Workers & Pages > Create**, and choose to import a repository.
 2. Connect your GitHub account. Give Cloudflare access to these three repositories only.
-3. Choose `panafit` and set:
+3. Choose `panafit` and set the following. Cloudflare first builds the default branch: change it to `live` afterwards under **Settings > Build**.
 
 | Setting | Value |
 | --- | --- |
 | Name | `panafit` |
 | Production branch | `live` |
-| Builds for other branches | Off |
+| Preview builds | Off |
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
-| Root directory | `worker` |
+| Path, under Advanced settings | `worker` |
 
 4. Select **Deploy**. The first time takes a few minutes. It also connects panafit.panalabs.xyz.
 
@@ -73,9 +73,9 @@ Forgot your password later? Set a new `OWNER_CODE` in Cloudflare, then use it as
 | Production branch | `main` |
 | Build command | Leave empty |
 | Deploy command | `npx wrangler deploy` |
-| Root directory | Leave empty |
+| Preview builds | Off |
 
-2. Open https://www.panalabs.xyz and https://www.panalabs.xyz/panafit on your phone.
+2. Wait a minute or two after the build, because Cloudflare needs to spread a new address. Then open https://www.panalabs.xyz and https://www.panalabs.xyz/panafit on your phone.
 3. So that panalabs.xyz without www works too: open **panalabs.xyz > Rules > Overview**, choose the template **Redirect from root to WWW**, and deploy it. If it offers to create a DNS record, accept.
 
 ## Part 3: email
