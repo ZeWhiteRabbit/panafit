@@ -1,0 +1,32 @@
+// The app at panafit.panalabs.xyz: one Worker, three kinds of small databases (Durable Objects), and the pages as static files.
+// Secrets are not here. They are typed in the Cloudflare dashboard: OWNER_EMAIL, OWNER_CODE, and optionally ANTHROPIC_API_KEY.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "panafit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "panafit.panalabs.xyz", "custom_domain": true }],
+  "build": { "command": "cd .. && tools/pages.sh", "watch_dir": [] },
+  "assets": { "directory": "public", "run_worker_first": ["/api/*", "/health"] },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "MEMBER", "class_name": "Member" }, { "name": "KEEPER", "class_name": "Keeper" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Member", "Keeper"] }],
+  // Cloudflare Email Sending. It does nothing until the owner switches emails on, on the administration page.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["panafit@panalabs.xyz"] }],
+  // only what the app writes itself: no addresses of visitors
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": {
+    "BASE_URL": "https://panafit.panalabs.xyz",
+    "TZ": "Asia/Nicosia",
+    "MAX_PEOPLE": "25",
+    "AI_PER_PERSON_PER_DAY": "15",
+    "AI_TOTAL_PER_DAY": "300",
+    "INSIGHTS_HOUR": "18",
+    "CLAUDE_MODEL": "claude-sonnet-5-6",
+    "JURISDICTION": "eu",
+    "MAIL_FROM": "panafit@panalabs.xyz",
+    "MAIL_HELP": "panafit-support@panalabs.xyz"
+  }
+}

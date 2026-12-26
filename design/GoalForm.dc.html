@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steps goal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#5b3df5}a:hover{color:#3d23c4}
+</style>
+</helmet>
+<div style="width: 390px; height: 370px; box-sizing: border-box; border-radius: 24px 24px 0 0; background: #f4f4fb; color: #17162b; font-family: Figtree, system-ui, sans-serif; padding: 12px 20px 24px; display: flex; flex-direction: column; gap: 16px"><div style="align-self: center; width: 48px; height: 6px; border-radius: 3px; background: #c4c3d4"></div><h1 style="margin: 0; font-size: 22px; font-weight: 600">Steps goal</h1><label for="gt" style="font-size: 15px; font-weight: 600">Goal for each day</label><div style="display: flex; align-items: center; gap: 12px"><button type="button" aria-label="Less" style="width: 52px; height: 52px; border: 0; border-radius: 26px; background: #e8e3ff; color: #3d23c4; font-family: inherit; font-size: 24px; font-weight: 600; flex-shrink: 0">&minus;</button><input id="gt" inputmode="decimal" value="10000" style="box-sizing: border-box; flex-grow: 1; min-width: 0; min-height: 56px; border-radius: 14px; border: 1px solid #8a88a3; background: #ffffff; color: #17162b; text-align: center; font-family: inherit; font-size: 24px; font-weight: 600"><button type="button" aria-label="More" style="width: 52px; height: 52px; border: 0; border-radius: 26px; background: #e8e3ff; color: #3d23c4; font-family: inherit; font-size: 24px; font-weight: 600; flex-shrink: 0">+</button></div><p style="margin: 0; font-size: 14px; line-height: 1.45; color: #5b5a72">Lately you average 8,540 a day.</p><button type="button" style="min-height: 48px; border: 0; border-radius: 24px; background: #5b3df5; color: #ffffff; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Save</button><button type="button" style="min-height: 48px; border: 0; border-radius: 24px; background: transparent; color: #d62a68; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Remove this goal</button></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":370}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+import * as React from "react"
+import { Ban, ChevronRight, Dumbbell, FileUp, KeyRound, LayoutGrid, PartyPopper, Pencil, Ruler, ShieldCheck, Sparkles, SunMoon, Target, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
+import { Card, H2, Page, Quiet } from "@/components/kit"
+import { Dot, Switch } from "@/components/arrange"
+import { last } from "@/lib/body"
+import { GoalsEdit, goalName } from "./goals"
+import { TodayEdit, cardOrder, cardsShown } from "./today"
+import { Choice } from "@/components/ui/toggle-group"
+import { SportPicker } from "@/components/sport-picker"
+import { Button } from "@/components/ui/button"
+import { Field, Input, NativeSelect } from "@/components/ui/field"
+import { Sheet } from "@/components/ui/drawer"
+import { APP, call, demo, setMe, useMe } from "@/lib/account"
+import { goalKeys, load, save, useStore } from "@/lib/store"
+import { SOURCE, VERSION, VERSIONS, readNews, unread } from "@/lib/news"
+import { longDate, parseDay } from "@/lib/utils"
+import { HeightField } from "./weight"
+import { AIMS, AddData, Four, GoalTiles, Trackers, DeleteAccount, Err, Secret, PrivacyLink, usePin, useProfile, useSend, useTwice } from "./setup"
+
+const Go = ({ href, title, sub }: { href: string; title: string; sub: string }) => <a href={href} className="flex items-center gap-3 rounded-3xl bg-card px-5 py-4"><span className="min-w-0 grow"><span className="block font-semibold">{title}</span><span className="block text-[15px] text-muted-foreground wrap-anywhere">{sub}</span></span><ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" /></a>
+/** A group of settings: each row shows what it is set to now and opens a short page. */
+const Group = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="grid gap-2"><h2 className="px-1.5 pt-2 text-[15px] text-muted-foreground">{title}</h2><div className="divide-y overflow-hidden rounded-3xl bg-card">{children}</div></section>
+const Line = ({ icon, color, dark, title, sub, href, badge, children }: { icon: LucideIcon; color: string; dark?: boolean; title: string; sub?: string; href?: string; badge?: string; children?: React.ReactNode }) => { const b = <><Dot icon={icon} color={color} dark={dark} size={38} /><span className="min-w-0 grow"><span className="block font-semibold">{title}</span>{sub && <span className="block text-[15px] leading-snug text-muted-foreground wrap-anywhere">{sub}</span>}</span>{badge && <span className="shrink-0 rounded-full bg-primary px-2.5 text-[13px] leading-6 font-semibold text-white">{badge}</span>}{href && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}</>, c = "flex min-h-17 items-center gap-3.5 px-4 py-3"; return href ? <a href={href} className={c}>{b}</a> : <div className="px-4 pb-4"><div className="flex min-h-15 items-center gap-3.5">{b}</div>{children}</div> }
+const names = (l: string[]) => (l.length > 3 ? `${l.slice(0, 2).join(", ")} and ${l.length - 2} more` : l.join(", ") || "None yet")
+
+export function Profile() {
+  const m = useMe()!, st = useStore(), s = useSend(), [open, setOpen] = React.useState(false), w = last(st.weights), off = cardOrder().length - cardsShown().length
+  return (
+    <Page title="Settings" back={["today", "Today"]}>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Change your details" className="flex items-center gap-4 rounded-3xl bg-card px-4 py-4 text-left"><span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-2xl font-semibold text-white">{m.name?.[0]?.toUpperCase()}</span><span className="min-w-0 grow"><span className="block text-xl font-semibold wrap-anywhere">{m.name}</span><span className="block text-sm text-muted-foreground wrap-anywhere">@{m.username}, {m.email}</span></span><Pencil aria-hidden className="size-5 shrink-0 text-link" /></button>
+
+      <Group title="Your training">
+        <Line href="#set-training" icon={Dumbbell} color="var(--primary)" title="Goal, sports and week" sub={`${AIMS.find((a) => a[0] === (st.goal || "fit"))![1]}, ${st.sports.length} sport${st.sports.length === 1 ? "" : "s"}, ${st.days} days a week`} />
+        <Line href="#set-goals" icon={Target} color="var(--primary)" title="Daily and weekly goals" sub={names(goalKeys().map(goalName))} />
+        <Line href="#set-body" icon={Ruler} color="var(--primary)" title="Body" sub={[st.height ? `${st.height} cm` : "", w ? `${w.kg.toFixed(1)} kg` : ""].filter(Boolean).join(", ") || "Height, weight and heart rate"} />
+      </Group>
+      <Group title="The app">
+        <Line href="#set-today" icon={LayoutGrid} color="var(--primary)" title="Today screen" sub={off ? `${off} switched off` : "Order and choose your cards"} />
+        <Line icon={SunMoon} color="var(--primary)" title="Appearance" sub="Auto follows your phone"><Choice label="Appearance" className="grid grid-cols-3 gap-2 [&>button]:px-1" value={st.theme || "auto"} onChange={(v) => save("theme", v === "auto" ? "" : v)} options={[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]} /></Line>
+        <Line href="#set-news" icon={PartyPopper} color="var(--primary)" title="What's new" sub={`Version ${VERSION}`} badge={unread() ? "New" : ""} />
+      </Group>
+      <Group title="Connections">
+        <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Trackers and health services" sub={m.watch ? "Connected" : "Not connected yet"} />
+        <Line href="#set-coach" icon={Sparkles} color="var(--primary)" title="AI coach" sub={!m.ai ? "Off" : m.aiWeight ? "On, knows your weight goal" : "On"} />
+      </Group>
+      <Group title="Account">
+        <Line href="#set-login" icon={KeyRound} color="var(--primary)" title="Password and devices" sub="Change it, or sign out everywhere" />
+        <Line href="#set-privacy" icon={ShieldCheck} color="var(--primary)" title="Privacy and your data" sub="Policy, download, delete account" />
+      </Group>
+      {m.owner && <Group title="Only for you, the owner">
+        <Line href={demo ? ADMIN : "/admin"} icon={Users} color="var(--foreground)" title="Administration" sub="Members, invite codes, statistics, versions" />
+        <Line href="#add" icon={FileUp} color="var(--foreground)" title="Import a data file" sub={m.history ? "Added. You can add a newer file" : "Test with your own data until trackers can connect"} />
+      </Group>}
+      <Err>{s.err}</Err>
+      <Button variant="secondary" onClick={() => s.send(async () => { await call("/api/auth/out", { all: false }); setMe(null) })}>Sign out</Button>
+      <Quiet className="px-1.5 text-center">Questions? <a href="mailto:panafit@panalabs.xyz" className="font-semibold text-link">panafit@panalabs.xyz</a></Quiet>
+      <Quiet className="px-1.5 text-center">Free, open source and without profit. <a href={SOURCE} target="_blank" rel="noreferrer" className="font-semibold text-link">See the source code</a></Quiet>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Your details">{open && <Details close={() => setOpen(false)} />}</Sheet>
+    </Page>
+  )
+}
+const up: [string, string] = ["profile", "Settings"], ADMIN = "https://claude.ai/artifact/2zk5QTb6ZoURDw6mZeRVes"      // the preview has its own page with made-up members
+const Auto = () => <Quiet className="px-1.5">Changes are saved as you make them.</Quiet>
+function Training() {
+  const st = useStore(), [v, setV] = React.useState({ around: st.around, event: st.event })
+  const text = (k: "around" | "event") => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }), onBlur: () => v[k].trim() !== st[k] && save(k, v[k].trim()) })
+  return (
+    <Page title="Goal, sports and week" sub={st.plan ? "Used for your next plan. Your current plan stays as it is." : "Your starter plan follows these choices."} back={up}>
+      <H2 className="px-1.5 pt-1">What you want most</H2><GoalTiles g={st.goal || "fit"} set={(k) => save("goal", k)} />
+      {st.goal === "event" && <Card><Field label="Which event, and when?"><Input id="event" maxLength={160} {...text("event")} /></Field></Card>}
+      <H2 className="px-1.5 pt-3">Your sports</H2><SportPicker value={st.sports} onChange={(x) => save("sports", x)} />
+      <H2 className="px-1.5 pt-1">Your week</H2>
+      <Card className="gap-4"><Four label="Days a week" value={st.days} set={(n) => save("days", n)} options={[3, 4, 5, 6]} /><Four label="Longest session on a weekday" value={st.limit} set={(n) => save("limit", n)} options={[30, 45, 60, 90]} unit="min" /></Card>
+      <Card><Field label="Anything to plan around?"><Input id="note" maxLength={200} placeholder="For example: sore knee, no pool" {...text("around")} /></Field></Card><Auto />
+    </Page>
+  )
+}
+function BodyPage() {
+  const m = useMe()!, st = useStore(), [v, setV] = React.useState(st.maxhr ? String(st.maxhr) : ""), guess = Math.round(208 - 0.7 * (m.age ?? 40)), w = last(st.weights)
+  const heart = () => { const n = Math.round(+v); if (!v.trim()) save("maxhr", 0); else if (n >= 100 && n <= 230) save("maxhr", n); else setV(st.maxhr ? String(st.maxhr) : "") }
+  return (
+    <Page title="Body" back={up}>
+      <Card><HeightField key={st.height} /><Quiet>Used for your BMI.</Quiet></Card>
+      <Go href="#weight" title="Weight" sub={w ? `${w.kg.toFixed(1)} kg. Trend, BMI and goal weight` : "Add your first weight"} />
+      <Card><Field label="Maximum heart rate"><Input id="maxhr" type="number" inputMode="numeric" min={100} max={230} placeholder={`${guess}, estimated from your age`} value={v} onChange={(e) => setV(e.target.value)} onBlur={heart} /></Field><Quiet>Sets your heart-rate zones. Leave it empty if you do not know it.</Quiet></Card><Auto />
+    </Page>
+  )
+}
+const Toggle = ({ on, set, title, text }: { on: boolean; set: (v: boolean) => void; title: string; text: string }) => <div className="flex items-start gap-3 rounded-3xl bg-card py-3.5 pr-3 pl-5"><div className="grow pt-1.5"><div className="font-semibold">{title}</div><p className="mt-0.5 text-[15px] text-muted-foreground">{text}</p></div><Switch on={on} set={set} label={title} /></div>
+function CoachPage() {
+  const m = useMe()!, s = useSend()
+  return (
+    <Page title="AI coach" sub="You decide what the coach may use." back={up}>
+      <Toggle on={m.ai} set={(ai) => s.send(async () => { await call("/api/consent", { ai }); await load() })} title="Use AI for coaching" text="Sends the values needed for an answer to Anthropic, without your name. On Sundays it also sends your new insights and how your plan went. When off, nothing is sent." />
+      {m.ai && <Toggle on={!!m.aiPatterns} set={(aiPatterns) => s.send(() => call("/api/consent", { aiPatterns }))} title="Look for patterns every week" text="Every Sunday the AI gets half of your daily values from the last six months: sleep, heart, stress, steps and workouts. It can find patterns the app does not check itself." />}
+      {m.ai && <Toggle on={m.aiWeight} set={(aiWeight) => s.send(() => call("/api/consent", { aiWeight }))} title="Let the coach use my weight goal" text="Adds your weight, goal and recent change, rounded. Still without your name, height or exact age." />}
+      <Err>{s.err}</Err>
+      <Card className="gap-2.5"><H2>Never sent</H2><ul className="grid gap-2 text-[15px]">{["Your name, username and email", "What you drink, nicotine and your Health Score", "Names and places of your workouts"].map((x) => <li key={x} className="flex items-center gap-2.5"><Ban aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />{x}</li>)}</ul></Card>
+    </Page>
+  )
+}
+/** For members who joined before emails were on, and for the owner: only a confirmed address can get a link for a new password. */
+function ConfirmEmail({ close }: { close: () => void }) {
+  const { pin, s, fields, More } = usePin(() => call("/api/email", {}))
+  return <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (pin.length < 6) return s.setErr("Enter the 6 digits from the email."); s.send(async () => { await call("/api/email", { pin }); close() }) }}>{fields}<Button type="submit" disabled={s.busy}>Confirm</Button>{More}</form>
+}
+function LoginPage() {
+  const m = useMe(), [mail, setMail] = React.useState(false)
+  const s = useSend(), [open, setOpen] = React.useState(false)
+  return (
+    <Page title="Password and devices" back={up}>
+      <Card><div><H2>Password</H2><Quiet className="mt-1">Changing it signs out your other devices.</Quiet></div><Button variant="secondary" onClick={() => setOpen(true)}>Change my password</Button></Card>
+      {m?.mail && !m.emailOk && <Card><div><H2>Confirm your email</H2><Quiet className="mt-1">Then you can choose a new password yourself if you ever forget it. We send a code to {m.email}.</Quiet></div><Button variant="secondary" disabled={s.busy} onClick={() => s.send(async () => { await call("/api/email", {}); setMail(true) })}>Send me a code</Button></Card>}
+      <Card><div><H2>Devices</H2><Quiet className="mt-1">Lost a phone, or used a shared one? This signs you out everywhere, here too.</Quiet></div><Button variant="secondary" onClick={() => s.send(async () => { await call("/api/auth/out", { all: true }); setMe(null) })}>Sign out on all devices</Button></Card>
+      <Err>{s.err}</Err>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Change your password">{open && <NewPassword close={() => setOpen(false)} />}</Sheet>
+      <Sheet open={mail} onClose={() => setMail(false)} title="Check your email">{mail && <ConfirmEmail close={() => setMail(false)} />}</Sheet>
+    </Page>
+  )
+}
+function PrivacyPage() {
+  const s = useSend(), [open, setOpen] = React.useState<"" | "delete" | "withdraw">(""), close = () => { setOpen(""); s.setErr("") }
+  return (
+    <Page title="Privacy and your data" sub="Other members never see your data." back={up}>
+      <Card className="gap-1"><H2>Policy</H2><Quiet>What is stored, why, and who else is involved.</Quiet><PrivacyLink /></Card>
+      <Card><div><H2>Your data</H2><Quiet className="mt-1">{demo ? "In the real app you can download all your data here." : "Everything in one file: days, workouts, weights, drinks, nicotine and settings."}</Quiet></div>{!demo && <Button asChild variant="secondary"><a href="/api/export" download>Download my data</a></Button>}</Card>
+      <Card><div><H2>Permission for health data</H2><Quiet className="mt-1">Taking it back deletes your health data, plans and insights. Your account stays.</Quiet></div><Button variant="secondary" onClick={() => setOpen("withdraw")}>Take back my permission</Button></Card>
+      <Card><div><H2>Delete account</H2><Quiet className="mt-1">Removes your account and everything in it, for good.</Quiet></div><Button variant="ghost" className="border border-heart/50 text-heart" onClick={() => setOpen("delete")}>Delete my account</Button></Card>
+      <Sheet open={open === "withdraw"} onClose={close} title="Take back your permission?"><div className="grid gap-4"><p>All your health data, plans and insights are deleted at once. Your account stays, and you can give permission again later.</p><Err>{s.err}</Err>
+        <Button disabled={s.busy} onClick={() => s.send(async () => { await call("/api/consent", { health: false }); location.hash = "consent"; location.reload() })}>Delete my health data</Button><Button variant="secondary" onClick={close}>Keep my data</Button></div></Sheet>
+      <DeleteAccount open={open === "delete"} close={close} />
+    </Page>
+  )
+}
+export const SettingsPage = ({ id }: { id: string }) => (id === "training" ? <Training /> : id === "body" ? <BodyPage /> : id === "coach" ? <CoachPage /> : id === "news" ? <News /> : id === "login" ? <LoginPage /> : id === "privacy" ? <PrivacyPage /> : id === "today" ? <TodayEdit back={up} /> : id === "goals" ? <GoalsEdit back={up} /> : <Profile />)
+function Details({ close }: { close: () => void }) {
+  const p = useProfile(useMe()!)
+  return <form className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); p.save(close) }}>{p.fields}<Err>{p.err}</Err><Button type="submit" disabled={p.busy}>Save</Button></form>
+}
+function NewPassword({ close }: { close: () => void }) {
+  const [a, setA] = React.useState(""), { w, why, fields } = useTwice(), [ok, setOk] = React.useState(false), s = useSend()
+  if (ok) return <div className="grid gap-4"><p>Your password is changed. Other devices are signed out.</p><Button onClick={close}>Done</Button></div>
+  return <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (why) return s.setErr(why); s.send(async () => { await call("/api/password", { old: a, new: w }); setOk(true) }) }}><Secret id="old" label="Current password" value={a} set={setA} />{fields("New password", () => s.setErr(""))}<Err>{s.err}</Err><Button type="submit" disabled={s.busy || !a}>Save</Button></form>
+}
+/** There is no email, so the owner hands out reset codes. */
+export const TrackerPage = () => <Page title="Connect your tracker" sub="Once connected, your sleep, steps, heart rate and workouts arrive by themselves." back={up}><Trackers /></Page>
+/** Only for the owner, to test with real data until trackers can connect. */
+/** Every version, newest first. The same list is on the owner's administration page. */
+function News() {
+  React.useEffect(readNews, [])
+  return <Page title="What's new" sub={`You have version ${VERSION}.`} back={up}>{VERSIONS.map((v, i) => <Card key={v.version} className="gap-2.5"><div className="flex items-baseline justify-between gap-3"><H2>{v.title}</H2><span className="shrink-0 text-sm text-muted-foreground">{v.version}</span></div>{v.new.length ? <ul className="grid list-disc gap-1.5 pl-5">{v.new.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Improvements behind the scenes.</p>}<Quiet>{!i && "This is the version you have. "}{longDate(parseDay(v.date))}</Quiet></Card>)}</Page>
+}
+export const Add = () => <Page title="Import a data file" sub="For testing with real data, until trackers can connect. Only you see this page." back={up}><AddData /></Page>

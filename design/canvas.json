@@ -1,0 +1,589 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T10:34:00Z"
+ },
+ "title": "Panafit design",
+ "launch": {
+  "page": "app",
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "app",
+   "name": "App"
+  },
+  {
+   "id": "onboarding",
+   "name": "Onboarding"
+  },
+  {
+   "id": "logo",
+   "name": "Logo"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1744,
+   "title": "Today",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Plan.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1110,
+   "title": "Plan",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "BuildPlan.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 912,
+   "title": "Build a plan",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Workout.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1069,
+   "title": "Workout",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Goals.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1341,
+   "title": "Goals",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Coach.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1260,
+   "title": "Coach",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Insights.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1622,
+   "title": "Insights",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Insight.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 1126,
+   "title": "Insight detail",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "TodayDark.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 1744,
+   "title": "Today, dark",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Kit.dc.html": {
+   "x": 0,
+   "y": 6030,
+   "w": 1280,
+   "h": 1580,
+   "title": "UI kit",
+   "page": "app"
+  },
+  "Invite.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "1 Welcome",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbGoal.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "7 Goal",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbSports.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 1056,
+   "title": "8 Sports",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbPlan.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "9 First plan",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbEmail.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "2 Create account",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbCode.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "3 Password",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbConsent.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 964,
+   "title": "5 Consent",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbData.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 1040,
+   "title": "10 Your health data",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbReady.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 390,
+   "h": 1741,
+   "title": "11 Today",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "OnbDetails.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 898,
+   "title": "4 About you",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "Login.dc.html": {
+   "x": 0,
+   "y": 1500,
+   "w": 390,
+   "h": 844,
+   "title": "Log in",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "LoginCode.dc.html": {
+   "x": 470,
+   "y": 1500,
+   "w": 390,
+   "h": 844,
+   "title": "New password",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "LogoRing.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 560,
+   "h": 690,
+   "title": "Ring",
+   "page": "logo"
+  },
+  "LogoBars.dc.html": {
+   "x": 640,
+   "y": 0,
+   "w": 560,
+   "h": 690,
+   "title": "Bars",
+   "page": "logo"
+  },
+  "LogoCircle.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 560,
+   "h": 690,
+   "title": "Circle",
+   "page": "logo"
+  },
+  "Profile.dc.html": {
+   "x": 0,
+   "y": 2050,
+   "w": 390,
+   "h": 1500,
+   "title": "Settings",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "DeleteAccount.dc.html": {
+   "x": 3290,
+   "y": 2050,
+   "w": 390,
+   "h": 844,
+   "title": "Delete account",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Weight.dc.html": {
+   "x": 5640,
+   "y": 3730,
+   "w": 390,
+   "h": 1559,
+   "title": "Weight",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "OnbBody.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "6 Height and weight",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "Sleep.dc.html": {
+   "x": 3290,
+   "y": 3730,
+   "w": 390,
+   "h": 1169,
+   "title": "Sleep",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "AllSports.dc.html": {
+   "x": 3290,
+   "y": 1500,
+   "w": 390,
+   "h": 2064,
+   "title": "8b All sports",
+   "page": "onboarding",
+   "is_interactive": true
+  },
+  "Steps.dc.html": {
+   "x": 470,
+   "y": 3730,
+   "w": 390,
+   "h": 1032,
+   "title": "Steps",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Battery.dc.html": {
+   "x": 3760,
+   "y": 3730,
+   "w": 390,
+   "h": 983,
+   "title": "Body energy",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "HRV.dc.html": {
+   "x": 4230,
+   "y": 3730,
+   "w": 390,
+   "h": 1032,
+   "title": "HRV",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Stress.dc.html": {
+   "x": 4700,
+   "y": 3730,
+   "w": 390,
+   "h": 882,
+   "title": "Stress",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Calories.dc.html": {
+   "x": 5170,
+   "y": 3730,
+   "w": 390,
+   "h": 1018,
+   "title": "Calories",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Water.dc.html": {
+   "x": 940,
+   "y": 3730,
+   "w": 390,
+   "h": 1449,
+   "title": "Water",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Caffeine.dc.html": {
+   "x": 1410,
+   "y": 3730,
+   "w": 390,
+   "h": 1376,
+   "title": "Caffeine",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Alcohol.dc.html": {
+   "x": 1880,
+   "y": 3730,
+   "w": 390,
+   "h": 1205,
+   "title": "Alcohol",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "AddDrink.dc.html": {
+   "x": 2820,
+   "y": 3730,
+   "w": 390,
+   "h": 330,
+   "title": "Add a drink",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "SetTraining.dc.html": {
+   "x": 470,
+   "y": 2050,
+   "w": 390,
+   "h": 1523,
+   "title": "Goal, sports and week",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "SetBody.dc.html": {
+   "x": 940,
+   "y": 2050,
+   "w": 390,
+   "h": 844,
+   "title": "Body",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "SetCoach.dc.html": {
+   "x": 1880,
+   "y": 2050,
+   "w": 390,
+   "h": 917,
+   "title": "AI coach",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "SetLogin.dc.html": {
+   "x": 2350,
+   "y": 2050,
+   "w": 390,
+   "h": 844,
+   "title": "Password and devices",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "SetPrivacy.dc.html": {
+   "x": 2820,
+   "y": 2050,
+   "w": 390,
+   "h": 961,
+   "title": "Privacy and your data",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "TodayEdit.dc.html": {
+   "x": 1410,
+   "y": 2050,
+   "w": 390,
+   "h": 1630,
+   "title": "Edit Today",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "GoalsEdit.dc.html": {
+   "x": 3760,
+   "y": 2050,
+   "w": 390,
+   "h": 844,
+   "title": "Edit goals",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "GoalForm.dc.html": {
+   "x": 4230,
+   "y": 2050,
+   "w": 390,
+   "h": 370,
+   "title": "Change a goal",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "AddGoal.dc.html": {
+   "x": 4700,
+   "y": 2050,
+   "w": 390,
+   "h": 844,
+   "title": "Add a goal",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "HealthScore.dc.html": {
+   "x": 0,
+   "y": 3730,
+   "w": 390,
+   "h": 1880,
+   "title": "Health Score",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Nicotine.dc.html": {
+   "x": 2350,
+   "y": 3730,
+   "w": 390,
+   "h": 1377,
+   "title": "Nicotine",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Tooltip.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 1744,
+   "title": "Today, explanation open",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "InsightsEarly.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Insights, first weeks",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "TodayQuiet.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 1947,
+   "title": "Today, something stands out",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "Readiness.dc.html": {
+   "x": 6110,
+   "y": 3730,
+   "w": 390,
+   "h": 1428,
+   "title": "Training readiness",
+   "is_interactive": true,
+   "page": "app"
+  },
+  "News.dc.html": {
+   "x": 5170,
+   "y": 2050,
+   "w": 390,
+   "h": 1580,
+   "title": "What's new",
+   "is_interactive": true,
+   "page": "app"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Plan.dc.html",
+  "BuildPlan.dc.html",
+  "Workout.dc.html",
+  "Goals.dc.html",
+  "Coach.dc.html",
+  "Insights.dc.html",
+  "Insight.dc.html",
+  "InsightsEarly.dc.html",
+  "TodayDark.dc.html",
+  "Tooltip.dc.html",
+  "TodayQuiet.dc.html",
+  "Profile.dc.html",
+  "SetTraining.dc.html",
+  "SetBody.dc.html",
+  "TodayEdit.dc.html",
+  "SetCoach.dc.html",
+  "News.dc.html",
+  "SetLogin.dc.html",
+  "SetPrivacy.dc.html",
+  "DeleteAccount.dc.html",
+  "GoalsEdit.dc.html",
+  "GoalForm.dc.html",
+  "AddGoal.dc.html",
+  "Readiness.dc.html",
+  "HealthScore.dc.html",
+  "Steps.dc.html",
+  "Water.dc.html",
+  "Caffeine.dc.html",
+  "Alcohol.dc.html",
+  "Nicotine.dc.html",
+  "AddDrink.dc.html",
+  "Sleep.dc.html",
+  "Battery.dc.html",
+  "HRV.dc.html",
+  "Stress.dc.html",
+  "Calories.dc.html",
+  "Weight.dc.html",
+  "Kit.dc.html",
+  "Invite.dc.html",
+  "OnbEmail.dc.html",
+  "OnbCode.dc.html",
+  "OnbDetails.dc.html",
+  "OnbConsent.dc.html",
+  "OnbBody.dc.html",
+  "OnbGoal.dc.html",
+  "OnbSports.dc.html",
+  "AllSports.dc.html",
+  "OnbPlan.dc.html",
+  "OnbData.dc.html",
+  "OnbReady.dc.html",
+  "Login.dc.html",
+  "LoginCode.dc.html",
+  "LogoRing.dc.html",
+  "LogoBars.dc.html",
+  "LogoCircle.dc.html"
+ ],
+ "notes": {},
+ "designSystems": [],
+ "attachments": {}
+}

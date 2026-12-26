@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+.DS_Store
+
+# never in the repository: member data, keys and backups
+data/
+backups/
+config/*
+!config/PUT_KEYS_HERE
+*_key
+*_token
+*.db
+*.db-wal
+*.db-shm
+*.key
+.env*
+.wrangler/
+.dev.vars*
+worker/public/

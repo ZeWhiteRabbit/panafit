@@ -1,0 +1,23 @@
+# Every change on main and every pull request: build it and run the server tests.
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v6
+        with: {node-version: "22"}
+      - run: tools/secrets.sh
+      - run: python3 tools/changelog.py --check
+      - run: python3 tools/progress.py --check
+      - run: tools/build.sh
+      - run: tools/test.sh

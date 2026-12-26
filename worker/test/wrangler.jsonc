@@ -1,0 +1,13 @@
+// For tests on this computer only. It is never deployed: test/entry.ts opens a side door to the databases.
+{
+  "name": "panafit-test",
+  "main": "entry.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "assets": { "directory": "../public", "run_worker_first": ["/api/*", "/health", "/__test"] },
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "MEMBER", "class_name": "Member" }, { "name": "KEEPER", "class_name": "Keeper" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Member", "Keeper"] }],
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "TZ": "Asia/Nicosia", "MAX_PEOPLE": "25", "AI_PER_PERSON_PER_DAY": "15", "AI_TOTAL_PER_DAY": "300", "INSIGHTS_HOUR": "18", "CLAUDE_MODEL": "claude-sonnet-5-6", "JURISDICTION": "", "MAIL_FROM": "panafit@panalabs.xyz", "MAIL_HELP": "panafit-support@panalabs.xyz", "INSECURE_COOKIES": "1" }
+}

@@ -1,0 +1,36 @@
+# Working on Panafit
+Read `README.md` and `docs/technical-documentation.md` first. These rules hold for every change, whoever makes it.
+
+## Everything goes to GitHub
+- This repository is the source of truth for the app. Start with `git pull`, and finish with a commit and a push. Nothing stays only on a computer or in a chat.
+- The repository is meant to be public. The websites (www.panalabs.xyz and /panafit) are not part of it: they live in the private repositories `panalabs-website` and `panafit-website`. Nothing from there comes here.
+- Commit messages say what changed for people, in one plain sentence.
+
+## Every version has a number and a changelog
+- What members or the owner notice goes into a new entry at the top of `web/src/lib/versions.json`. The app's update window, the News page, the administration page and `CHANGELOG.md` all come from it.
+- Middle number up for something new, last number up for a repair. Then run `tools/changelog.py`. Never edit `CHANGELOG.md` by hand.
+- `tools/release.sh browser` tests and pushes. The owner then starts **Actions > Release** on GitHub, which tests again, sets the tag `vX.Y.Z` and moves the branch `live`. Cloudflare puts `live` online. Only the owner releases, and nobody pushes to `live`.
+- A released version is never changed. A mistake is repaired with the next number.
+- What is planned or done goes into `docs/progress.json`. Then run `tools/progress.py`, which writes `ROADMAP.md`.
+
+## No data is ever lost
+- A change to a database is a new list at the end of `STEPS` in `worker/src/hub.ts` or `worker/src/member.ts`. A released step is never edited.
+- Older versions must be able to run on the changed tables, because a rollback in Cloudflare changes only the code: add columns and tables, and remove them only a version after the code stopped using them.
+- Durable Object classes are never renamed or deleted in `worker/wrangler.jsonc`: that deletes their data.
+
+## Never in this repository
+Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/secrets.sh` looks for the usual ones. If a key ever gets in, replace the key; removing the commit is not enough.
+
+## Privacy promises that code must keep
+- Members see only their own data. The owner sees accounts, never health data. Health data is only in `Member`, never in `Hub`.
+- Everything is stored in the EU: `JURISDICTION` stays `eu`.
+- What goes to Anthropic never identifies a person. Drinks, nicotine and the Health Score are never sent.
+- Health consent and AI consent are separate, and nothing is ticked beforehand.
+- An unconfirmed email address never gets a link for a new password: it could belong to a stranger.
+- A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`.
+
+## Words
+Panafit works with health data in general. Brand names of trackers appear only where somebody picks their own, and all are treated alike.
+
+## Documents
+`docs/` holds copies of the guides that also exist as Claude documents. Change both together.

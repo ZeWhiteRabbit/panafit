@@ -1,0 +1,11 @@
+name: Something does not work
+description: Tell us what happened. This page is public, so please leave out health data and email addresses.
+labels: [bug]
+body:
+  - type: textarea
+    attributes: {label: What did you do, and what happened?}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Version, description: "Settings > What's new"}
+  - type: input
+    attributes: {label: Phone or computer, and browser}

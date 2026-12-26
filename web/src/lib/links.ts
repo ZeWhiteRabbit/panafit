@@ -1,0 +1,4 @@
+/** The licence (AGPL-3.0) asks that everybody who uses Panafit can get its source. If you run a changed copy, let this lead to your own code. */
+/** Where people get help. */
+export const HELP = "panafit-support@panalabs.xyz"
+export const SOURCE = "https://github.com/ZeWhiteRabbit/panafit"

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree/wght.css";
+
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f4f4fb, #0e0d18);
+  --card: light-dark(#ffffff, #1b1a2b);
+  --foreground: light-dark(#17162b, #f1f0fa);
+  --muted-foreground: light-dark(#5b5a72, #aba9c2);
+  --primary: light-dark(#5b3df5, #6b50fa);
+  --link: light-dark(#5b3df5, #b3a3ff);
+  --secondary: light-dark(#e8e3ff, #2c2752);
+  --secondary-foreground: light-dark(#3d23c4, #d3caff);
+  --border: light-dark(#e4e3ef, #32304a);
+  --input: light-dark(#8a88a3, #77759a);
+  --activity: #ffb627;
+  --activity-tint: light-dark(#fff0cf, #33270f);
+  --heart: light-dark(#d62a68, #ff6f9f);
+  --good-tint: light-dark(#e8e3ff, #2c2752);
+  --good-foreground: light-dark(#3d23c4, #d3caff);
+  --alert: light-dark(#ffe0ea, #401729);
+  /* Every color has one meaning: purple is the app itself, amber is movement, violet is recovery, teal is the body, and pink asks for attention. */
+  --move: #ffb627;
+  --move-deep: light-dark(#c46a00, #b5650a);
+  --move-line: light-dark(#c46a00, #ffb627);
+  --move-soft: light-dark(#fff0cf, #33270f);
+  --rest: light-dark(#7a3fa0, #9a5cc4);
+  --rest-soft: light-dark(#f1e3fa, #321a44);
+  --body: light-dark(#0a7f96, #1793ab);
+  --body-soft: light-dark(#d9eff3, #0d3038);
+  /* the same four behind the page headers, deeper at night */
+  --app-head: light-dark(#5b3df5, #3b2a96);
+  --move-head: light-dark(#ffb627, #4a3406);
+  --move-ink: light-dark(#2e1c00, #fff3d6);
+  --move-ring: light-dark(#2e1c00, #ffb627);
+  --rest-head: light-dark(#7a3fa0, #54296f);
+  --body-head: light-dark(#0a7f96, #075567);
+  --steps: var(--move); --steps-soft: var(--move-soft); --calories: var(--move); --calories-soft: var(--move-soft);
+  --sleep: var(--rest); --sleep-soft: var(--rest-soft); --battery: var(--rest); --battery-soft: var(--rest-soft); --hrv: var(--rest); --hrv-soft: var(--rest-soft); --stress: var(--rest); --stress-soft: var(--rest-soft);
+  --weight: var(--body); --weight-soft: var(--body-soft);
+  --water: var(--primary); --caffeine: var(--primary); --alcohol: var(--primary); --nicotine: var(--primary); --health: var(--primary);
+  /* the three steps of training readiness: rest, easy, hard */
+  --zone-1: light-dark(#cfc5fb, #3a3268);
+  --zone-2: light-dark(#9a86fa, #6552c4);
+  --zone-3: light-dark(#5b3df5, #9d8bff);
+  --track: light-dark(#ffffff, #ffffff24);
+  --dot: light-dark(#ffffff, #f1f0fa);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@theme inline {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-link: var(--link);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-activity: var(--activity);
+  --color-activity-tint: var(--activity-tint);
+  --color-heart: var(--heart);
+  --color-alert: var(--alert);
+  --color-good-tint: var(--good-tint);
+  --color-good-foreground: var(--good-foreground);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 16px; line-height: 1.45; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+  h1, h2, h3 { font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  button, a { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+}
+.recharts-wrapper *:focus { outline: none; }
+/* a row that moves sideways: swiped by finger, with a thin bar where there is a mouse */
+.side { scrollbar-width: none; overscroll-behavior-x: contain; }
+@media (hover: hover) { .side { scrollbar-width: thin; scrollbar-color: var(--border) transparent; padding-bottom: 6px; } }
+.draw { animation: draw 0.9s ease-out; }
+@keyframes draw { from { stroke-dasharray: 0 400; } }
+.rise > * { animation: rise .45s ease-out backwards; } .rise > :nth-child(2) { animation-delay: .05s; } .rise > :nth-child(3) { animation-delay: .1s; } .rise > :nth-child(n+4) { animation-delay: .14s; }
+.pop { animation: rise .6s ease-out backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+.policy h2 { font-size: 18px; margin: 22px 0 6px; } .policy p, .policy li { font-size: 16px; margin-bottom: 8px; } .policy ul { list-style: disc; padding-left: 20px; }
