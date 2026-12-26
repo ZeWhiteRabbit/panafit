@@ -38,7 +38,7 @@ let guests: { code: string; made: number; until: number }[] = []
 async function pretend(path: string, b: any = {}): Promise<any> {
   await new Promise((f) => setTimeout(f, 250))
   const m = me, [p, q] = path.split("?")
-  if (p === "/api/me") { let s: Me | null = null; try { s = JSON.parse(localStorage.getItem(K) ?? "null") } catch { /* private window */ } setMe(s); return { me: s } }
+  if (p === "/api/me") { let s: Me | null = null; try { s = JSON.parse(localStorage.getItem(K) ?? "null"); if (s) s.invites = 3 } catch { /* private window */ } setMe(s); return { me: s } }
   const mailOk = (e: string) => { if (!/^\S+@\S+\.\S{2,}$/.test(e ?? "")) throw new Say("That does not look like an email address.") }, passOk = (x: string) => { if ((x ?? "").length < 10) throw new Say("Use at least 10 characters for your password.") }
   if (p === "/api/auth/pin") return {}
   if (p === "/api/auth/check" || p === "/api/auth/join") {
