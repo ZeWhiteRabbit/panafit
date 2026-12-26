@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowDown, ArrowUp, ChartColumn, Check, ChevronRight, CircleAlert, Copy, Download, House, KeyRound, Lock, LogOut, PauseCircle, Pencil, PlayCircle, ScrollText, Search, Server, ShieldOff, Sparkles, Ticket, Trash2, Users, type LucideIcon } from "lucide-react"
+import { Activity, ArrowDown, ArrowUp, ChartColumn, Check, ChevronRight, CircleAlert, Copy, Download, House, KeyRound, Lock, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ScrollText, Search, Server, ShieldOff, Sparkles, Ticket, Trash2, Users, type LucideIcon } from "lucide-react"
 import "./index.css"
 import { Card, H2, Quiet } from "@/components/kit"
 import { Switch } from "@/components/arrange"
@@ -10,11 +10,12 @@ import { Sheet } from "@/components/ui/drawer"
 import { cn, num } from "@/lib/utils"
 import { SOURCE } from "@/lib/links"
 import { example, pretend } from "./admin-example"
+import { Letters, writeTo } from "./letters"
 import { StatsPage } from "./stats"
 import admins from "@/lib/admin-versions.json"
 
 /** The owner's page. It is a separate app: members never load it, and it never receives health data. */
-export type Member = { id: string; email: string; name: string | null; username: string | null; joined: number; seen: number | null; step: string; paused: boolean; owner: boolean; two?: boolean; ai: number; policy: boolean; email_ok: boolean; tag: string; here: number; asked: number | null; code: string; alias: string }
+export type Member = { id: string; email: string; name: string | null; username: string | null; joined: number; seen: number | null; step: string; paused: boolean; owner: boolean; two?: boolean; ai: number; policy: boolean; email_ok: boolean; news?: boolean; tag: string; here: number; asked: number | null; code: string; alias: string }
 export type Code = { code: string; alias: string; used: number; on: boolean; made: number }
 type Price = [number, number] | null
 export type Model = { id: string; name: string; line: string; price: Price }
@@ -23,6 +24,7 @@ export type Version = { version: string; date: string; title: string; new: strin
 export type View = {
   now: number; url: string; places: [number, number]; members: Member[]; codes: Code[]; settings: { join_off: boolean; ai_off: boolean; ai_told?: boolean; notice: string; debug: boolean; mail: boolean; guests: number }
   guests: { by: string; made: number; until: number; used: boolean; who: string }[]
+  letters: { at: number; kind: string; subject: string; sent: number; failed: number }[]; readers: { note: number; news: number }; mailed?: { sent: number; failed: number }
   mail: { from: string; bad: { at: number; why: string } | null }
   ai: { key: boolean; from: "page" | "secret" | ""; last: string; models: { coach: string; rest: string }; prices: Record<string, Price>; each: number; all: number; days: number[] }
   system: { version: string; admin: string; started: number; steps: [number, number]; data: number; place: string; errors: { at: number; what: string }[] }
@@ -131,11 +133,12 @@ function One({ m, close }: { m: Member; close: () => void }) {
   const Do = ({ icon: I, children, ...p }: React.ComponentProps<"button"> & { icon: LucideIcon }) => <button type="button" disabled={busy} className="flex min-h-13 items-center gap-3 rounded-2xl bg-card px-4 text-left font-semibold disabled:opacity-60" {...p}><I aria-hidden className="size-5 shrink-0 text-link" />{children}</button>
   return (
     <div className="grid gap-3.5">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]">{([["Email", m.email], ["Username", m.username ? "@" + m.username : "Not chosen yet"], ["Joined", date(m.joined)], ["Last here", when(m.seen, v.now)], ...(m.owner ? [] : [["Used PanaFit", `${m.here} of the last 30 days`] as const]), ["Setup", STEP[m.step]], ["Second login step", m.two ? "On" : "Off"], ["Code in the debug log", m.tag], ["AI answers", `${m.ai} in 30 days`], ...(m.code ? [["Invite code", m.alias ? `${m.alias} (${m.code})` : m.code] as const] : [])] as const).map(([a, b]) => <React.Fragment key={a}><dt className="text-muted-foreground">{a}</dt><dd className="text-right font-semibold wrap-anywhere">{b}</dd></React.Fragment>)}</dl>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]">{([["Email", m.email], ["Username", m.username ? "@" + m.username : "Not chosen yet"], ["Joined", date(m.joined)], ["Last here", when(m.seen, v.now)], ...(m.owner ? [] : [["Used PanaFit", `${m.here} of the last 30 days`] as const]), ["Setup", STEP[m.step]], ["Second login step", m.two ? "On" : "Off"], ...(v.settings.mail && !m.owner ? [["Emails", !m.email_ok ? "Address not confirmed" : m.news ? "Wants news" : "Important ones only"] as const] : []), ["Code in the debug log", m.tag], ["AI answers", `${m.ai} in 30 days`], ...(m.code ? [["Invite code", m.alias ? `${m.alias} (${m.code})` : m.code] as const] : [])] as const).map(([a, b]) => <React.Fragment key={a}><dt className="text-muted-foreground">{a}</dt><dd className="text-right font-semibold wrap-anywhere">{b}</dd></React.Fragment>)}</dl>
       {m.asked && !code && <p className="rounded-2xl bg-alert px-4 py-3 text-[15px]">Asked for a new password {when(m.asked, v.now)}. Be sure it is really them, for example with a call.</p>}
       {code && <div role="status" className="grid gap-3 rounded-2xl bg-secondary p-4"><p className="font-semibold">Send this link to {m.name ?? m.email}</p><p className="text-[15px] wrap-anywhere">{`${v.url}/#reset-${code}`}</p><Button size="sm" className="justify-self-start" onClick={async () => { try { await navigator.clipboard.writeText(`${v.url}/#reset-${code}`); say("Link copied") } catch { say("Copying did not work here. Select the link instead") } }}><Copy aria-hidden className="size-4.5" />Copy the link</Button><Quiet>They type their email and choose a new password. It works once, for 24 hours. Nobody but them ever knows the password, and the old one works until then.</Quiet></div>}
       {!sure && <div className="grid gap-2">
         <Do icon={KeyRound} onClick={async () => { const r = await act({ do: "resetcode", id: m.id }); if (r?.reset) setCode(r.reset) }}>Reset password</Do>
+        {v.settings.mail && !m.owner && m.email_ok && !m.paused && <Do icon={Mail} onClick={() => { writeTo(m.id); close() }}>Write an email</Do>}
         <Do icon={LogOut} onClick={() => act({ do: "signout", id: m.id }, m.owner ? "Your other devices are signed out" : "Signed out on all devices")}>{m.owner ? "Sign out my other devices" : "Sign out on all devices"}</Do>
         {m.two && !m.owner && <Do icon={ShieldOff} onClick={() => act({ do: "two_off", id: m.id }, "The second login step is off. Be sure it was really them who asked")}>Switch off the second login step</Do>}
         {!m.owner && <Do icon={m.paused ? PlayCircle : PauseCircle} onClick={() => act({ do: m.paused ? "resume" : "pause", id: m.id }, m.paused ? "They can log in again" : "Paused. Their data stays")}>{m.paused ? "Open the account again" : "Pause the account"}</Do>}
@@ -267,7 +270,9 @@ const Log = () => { const { v } = use(); return <Card className="gap-1"><H2>What
 
 const Statistics = () => { const { say } = use(); return <StatsPage demo={demo} get={(d) => call("/api/admin/stats?days=" + d)} say={say} /> }
 
-const TABS: [string, string, LucideIcon, React.FC][] = [["overview", "Overview", House, Overview], ["stats", "Statistics", ChartColumn, Statistics], ["members", "Members", Users, Members], ["invites", "Invites", Ticket, Invites], ["ai", "AI", Sparkles, Ai], ["system", "System", Server, System], ["versions", "Versions", Activity, Versions], ["log", "Log", ScrollText, Log]]
+const Emails = () => { const { v, act, busy, err, clear } = use(); return <Letters {...{ v, act, busy, err, clear, date }} /> }
+
+const TABS: [string, string, LucideIcon, React.FC][] = [["overview", "Overview", House, Overview], ["stats", "Statistics", ChartColumn, Statistics], ["members", "Members", Users, Members], ["invites", "Invites", Ticket, Invites], ["emails", "Emails", Mail, Emails], ["ai", "AI", Sparkles, Ai], ["system", "System", Server, System], ["versions", "Versions", Activity, Versions], ["log", "Log", ScrollText, Log]]
 const Logo = () => <svg viewBox="0 0 100 100" className="size-8 shrink-0" aria-hidden><g transform="translate(-4 0)" fill="none" strokeWidth="15" strokeLinecap="round"><path d="M30 40V84" stroke="#fff" /><circle cx="54" cy="40" r="24" stroke="#fff" /><path d="M54 16A24 24 0 0 1 74.8 52" stroke="#ffb627" /></g></svg>
 
 function Door({ known, open }: { known: boolean; open: (v: View) => void }) {

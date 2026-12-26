@@ -1,6 +1,6 @@
 # PanaFit: technical documentation
 
-For people who want to understand, change or run PanaFit. It describes version 0.20.0.
+For people who want to understand, change or run PanaFit. It describes version 0.21.0.
 
 ## Overview
 
@@ -135,6 +135,7 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 - **Requests that change something** must come from the app's own address and be JSON.
 - **Limits** on logins, codes and passwords are kept in the database, so they hold after a restart.
 - **Emails** are off until the owner switches them on. Then a new address is confirmed with 6 digits (30 minutes, 5 tries). A link for a new password works once, for one hour, and is sent only to confirmed addresses. For others, the owner helps.
+- **Emails of the owner** go to every member with a confirmed address (what they have to know), only to those who asked for news, or to one member. The look is in `web/src/lib/letter.ts`, used by the server and by the preview. News can be stopped with a link in the email, without a login, and with one click in mail apps (RFC 8058). The table `letter` keeps the text and how many got it, never who. An answer that got lost does not send anything twice.
 - **The owner** needs the password again for the administration page, which locks after an hour. There is no way in it to see health data. Whoever has the owner's Cloudflare account could open the databases, and the privacy policy says so.
 - **The debug log** never holds names, addresses, codes, internet addresses, health values or what somebody typed. A member is a short code. It is deleted after 14 days.
 - **Deleting** an account or taking back consent deletes the database at once. Cloudflare can restore it for 30 days. Keeper remembers the deletion, so a restore does not bring it back.
@@ -160,6 +161,7 @@ All answers are JSON. Errors are `{ "error": "a sentence for the person" }`. The
 | `POST /api/coach`, `chat`, `GET /api/job/<id>` | The coach, and its answer while it is written |
 | `/api/admin`, `/api/admin/...` | The administration page, for the owner only |
 | `GET`, `POST /api/tracker` | The connected tracker: connect, sync now, disconnect |
+| `POST /api/news`, `/api/news-off` | News by email: on or off in the app, and off from an email |
 | `GET`, `POST /api/invites` | The personal invites of a member: list, make, cancel |
 | `POST /api/oops` | A fault on somebody's phone, without what was on the screen |
 | `GET /health` | `{ ok, version, admin }`: the numbers of the app and of the administration page |

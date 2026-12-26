@@ -5,25 +5,24 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 | Goal | What it means | Done |
 |---|---|---|
 | Online | Website and app run at Cloudflare, and the first account works. | 4 of 5 |
-| First tracker | A member connects a tracker, and new data arrives by itself. | 3 of 9 |
-| Closed beta | 25 people use it, and what they say decides what comes next. | 10 of 12 |
+| First tracker | A member connects a tracker, and new data arrives by itself. | 4 of 9 |
+| Closed beta | 25 people use it, and what they say decides what comes next. | 11 of 13 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
 
 - [ ] Move to Cloudflare: check everything on the real server
 - [ ] Let members connect a Garmin. The connection exists and works for the owner. For members, Garmin has to approve PanaFit first
-- [ ] Check the connection with a real watch. As soon as the owner has connected one
 
 ## Next
 
 - [ ] Fitbit and Pixel Watch, through Google Health
-- [ ] Apple Health: find a way without an app in the store. Apple shares health data only with apps on the phone **Help is welcome.**
-- [ ] Import files from more services **Help is welcome.**
+- [ ] Samsung Health and Apple Health. Both keep the data on the phone. The shortest way leads through Google Health
 
 ## Later
 
 - [ ] Let somebody from outside test the security
+- [ ] Import files from more services **Help is welcome.**
 - [ ] More trackers: Polar, Withings, Oura and others **Help is welcome.**
 - [ ] More languages **Help is welcome.**
 - [ ] A short message in the morning with the advice of the day **Help is welcome.**
@@ -50,5 +49,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] A public page about security and data protection, for members and for the companies behind the trackers
 - [x] Repair the small things found while testing the live app
 - [x] Members can invite friends with personal links
+- [x] Emails to members in the look of PanaFit, news only for those who want it
+- [x] First real watch connected: a Garmin, with its whole history
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

@@ -129,13 +129,14 @@ export function useTwice() {
 }
 const Keep = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Tick on={on} set={set} title="Keep me signed in" text="On this device, for 90 days. Turn this off on a shared device." />
 function Password() {
-  const { w, why, fields } = useTwice(), [keep, setKeep] = React.useState(true), [ok, setOk] = React.useState(false), s = useSend()
-  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm the terms of use and the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, pin: mail.pin, password: w, policy: ok, remember: keep }); Object.assign(mail, { to: "", invite: "", pin: "", ask: false }) }))
+  const { w, why, fields } = useTwice(), [keep, setKeep] = React.useState(true), [ok, setOk] = React.useState(false), [news, setNews] = React.useState(false), s = useSend()
+  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm the terms of use and the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, pin: mail.pin, password: w, policy: ok, remember: keep, news }); Object.assign(mail, { to: "", invite: "", pin: "", ask: false }) }))
   return (
     <Step icon={KeyRound} n={2} back="create" title="Choose a password" sub={`For ${mail.to}`} onSubmit={next} foot={<Button type="submit" disabled={s.busy}>Create account</Button>}>
       <input type="email" autoComplete="username" value={mail.to} readOnly hidden />
       <Card>{fields("Password", () => s.setErr(""))}</Card>
-      <Keep on={keep} set={setKeep} /><Confirm on={ok} set={(x) => { setOk(x); s.setErr("") }} /><Err>{s.err}</Err>
+      <Keep on={keep} set={setKeep} /><Confirm on={ok} set={(x) => { setOk(x); s.setErr("") }} />
+      {mail.ask && <Tick on={news} set={setNews} title="Send me news about PanaFit" text="Optional, by email, when there is a new version. You can stop it at any time." />}<Err>{s.err}</Err>
     </Step>
   )
 }
@@ -358,7 +359,7 @@ export function Trackers() {
       {canConnect() ? <OwnGarmin /> : <p className="rounded-2xl bg-secondary px-4 py-3 text-[15px] text-secondary-foreground">{m.watch ? "Your tracker is connected. New data arrives by itself." : `No service can connect yet. ${APP} adds them one after the other. Until then you can type in your sleep, weight and drinks.`}</p>}
       <section className="grid gap-2.5"><h2 className="px-1.5 text-[17px]">{canConnect() ? "In the making, for everybody" : "In the making"}</h2>
         <ul className="grid gap-px overflow-hidden rounded-3xl">{SERVICES.map((x) => <li key={x.name} className="flex min-h-15 items-center gap-3 bg-card px-4.5 py-2.5"><span className="min-w-0 grow"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span><span className={cn("shrink-0 text-[15px]", x.next ? "font-semibold text-link" : "text-muted-foreground")}>{x.next ? "Next" : "Planned"}</span></li>)}</ul>
-        <Quiet className="px-1.5">Apple Health and Samsung Health share data only through a phone app, so a website cannot connect to them.</Quiet>
+        <Quiet className="px-1.5">Samsung and Apple keep health data on the phone. We are working on a way to bring it here. Others follow after these four.</Quiet>
       </section>
     </>
   )

@@ -13,7 +13,7 @@ import { STATS, StatPage, Today, TodayEdit } from "@/screens/today"
 import { HealthPage } from "@/screens/health"
 import { ReadyPage } from "@/screens/ready"
 import { Workout, Workouts } from "@/screens/workouts"
-import { Add, Profile, SettingsPage, TrackerPage } from "@/screens/settings"
+import { Add, NewsOff, Profile, SettingsPage, TrackerPage } from "@/screens/settings"
 import { Setup } from "@/screens/setup"
 import { Weight } from "@/screens/weight"
 import { Goals, GoalsEdit } from "@/screens/goals"
@@ -95,5 +95,5 @@ function Gate() {
   React.useEffect(() => { if (wait) load().catch(() => setBad(true)) }, [wait])
   return m?.step !== "ready" ? <Setup /> : wait ? <p className="p-7">{bad ? "Your data could not be loaded. Close the app and open it again." : "Loading your data…"}</p> : <App />
 }
-const start = async () => { if (personal) { await load(); return <App /> } document.title = APP; await call("/api/me"); if (who()?.health) await load(); return <Gate /> }
+const start = async () => { if (personal) { await load(); return <App /> } document.title = APP; const off = /^#news-off-([0-9a-f]{40})$/.exec(location.hash); if (off) return <NewsOff code={off[1]!} />; await call("/api/me"); if (who()?.health) await load(); return <Gate /> }
 start().then((x) => root.render(x)).catch(() => root.render(<div className="p-7"><h1 className="text-2xl">Your data could not be loaded</h1><p className="mt-2">Check your connection, {personal ? "and sign in again if Cloudflare asks." : "then try again."}</p><button type="button" onClick={() => location.reload()} className="mt-4 min-h-12 rounded-full bg-primary px-5 font-semibold text-white">Try again</button></div>))

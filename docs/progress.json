@@ -147,6 +147,12 @@
    "title": "Members can invite friends with personal links"
   },
   {
+   "id": "letters",
+   "goal": "beta",
+   "state": "done",
+   "title": "Emails to members in the look of PanaFit, news only for those who want it"
+  },
+  {
    "id": "outside",
    "goal": "beta",
    "state": "later",
@@ -164,10 +170,8 @@
   {
    "id": "realgarmin",
    "goal": "data",
-   "state": "now",
-   "who": "claude",
-   "title": "Check the connection with a real watch",
-   "note": "As soon as the owner has connected one"
+   "state": "done",
+   "title": "First real watch connected: a Garmin, with its whole history"
   },
   {
    "id": "fitbit",
@@ -180,14 +184,14 @@
    "id": "second",
    "goal": "data",
    "state": "next",
-   "who": "anyone",
-   "title": "Apple Health: find a way without an app in the store",
-   "note": "Apple shares health data only with apps on the phone"
+   "who": "claude",
+   "title": "Samsung Health and Apple Health",
+   "note": "Both keep the data on the phone. The shortest way leads through Google Health"
   },
   {
    "id": "csv",
    "goal": "data",
-   "state": "next",
+   "state": "later",
    "who": "anyone",
    "title": "Import files from more services"
   },

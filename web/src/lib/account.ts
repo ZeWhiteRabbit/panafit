@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 /** 1 = Alex's private edition, 2 = PanaFit with accounts, 0 = the preview: PanaFit with pretend accounts and sample data. */
 const ED = window.FIT_SERVER ?? 0
 export const personal = ED === 1, demo = ED === 0, APP = "PanaFit"
-export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string }
+export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string; news?: boolean }
 /** Whether this person can connect a tracker today. Members follow as soon as the services allow it. */
 export const canConnect = () => !!me?.owner
 /** An error whose text can be shown as it is. */
@@ -45,12 +45,13 @@ async function pretend(path: string, b: any = {}): Promise<any> {
     mailOk(b.email); if (String(b.invite).replace(/\W/g, "").length !== 8) throw new Say("That invite code is not valid. Check it, or ask the person who gave it to you.")
     if (p.endsWith("check")) return { pin: true }
     passOk(b.password); if (!b.policy) throw new Say("Confirm the terms of use and the privacy policy.")
-    return keep({ email: b.email, name: null, username: null, dob: null, age: null, health: false, ai: false, aiWeight: false, aiReady: true, step: "about", watch: false, history: false, owner: true, invites: 3 })
+    return keep({ email: b.email, name: null, username: null, dob: null, age: null, health: false, ai: false, aiWeight: false, aiReady: true, step: "about", watch: false, history: false, owner: true, invites: 3, mail: true, emailOk: true, news: !!b.news })
   }
   if (p === "/api/auth/login" || p === "/api/auth/reset") { mailOk(b.email); throw new Say("The preview keeps no accounts after you sign out. Choose Create account instead.") }
   if (p === "/api/auth/ask") { mailOk(b.email); return { mail: true } }
   if (p === "/api/password") { passOk(b.new); return {} }
   if (p === "/api/username") { const u = decodeURIComponent(q.slice(2)); return !/^\w{3,20}$/.test(u) ? { ok: false, why: "Use 3 to 20 letters, numbers or underscores." } : ["dana", "admin", "panafit"].includes(u.toLowerCase()) ? { ok: false, why: `@${u} is taken.` } : { ok: true, why: "" } }
+  if (p === "/api/news-off") { if (m) keep({ ...m, news: false }); return {} }
   if (p === "/api/auth/out" || p === "/api/delete") return keep(null)
   if (!m) throw new Say("Sign in again.")
   if (p === "/api/profile") {
@@ -63,6 +64,7 @@ async function pretend(path: string, b: any = {}): Promise<any> {
   }
   if (p === "/api/consent") return b.health === false ? keep({ ...m, health: false, ai: false, aiWeight: false, aiPatterns: false, history: false, step: "consent" }) : keep({ ...m, health: true, ai: b.ai ?? m.ai, aiWeight: (b.ai ?? m.ai) && (b.aiWeight ?? m.aiWeight ?? false), aiPatterns: (b.ai ?? m.ai) && (b.aiPatterns ?? m.aiPatterns ?? false), step: m.step === "consent" ? "goal" : m.step })
   if (p === "/api/onboard") return keep({ ...m, step: b.step === "goal" ? (m.step === "goal" ? "plan" : m.step) : b.step === "plan" ? (m.step === "plan" ? "watch" : m.step) : "ready" })
+  if (p === "/api/news") return keep({ ...m, news: b.on })
   if (p === "/api/invites") {
     const t = Math.round(Date.now() / 1000), L = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", some = () => Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join("")
     if (b.make) guests = [{ code: `${some()}-${some()}`, made: t, until: t + 14 * 86400 }, ...guests]

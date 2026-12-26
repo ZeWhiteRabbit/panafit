@@ -2,6 +2,14 @@
 
 Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change that file, not this one.
 
+## 1.3.0 · 2026-12-27
+**Write to your members**
+
+- A new page, Emails: write to every member, to those who want news, or to one member, in the look of PanaFit
+- See the finished email while you type, and send yourself a test first
+- Start from a ready text: a break for an update, or what is new in the newest version
+- A list of what you sent and to how many, without names
+
 ## 1.2.1 · 2026-12-26
 **Exact numbers**
 

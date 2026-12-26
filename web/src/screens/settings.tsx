@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Ban, Check, ChevronRight, Dumbbell, FileUp, KeyRound, LayoutGrid, PartyPopper, Pencil, Ruler, Send, ShieldCheck, Sparkles, SunMoon, Target, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
+import { Ban, Check, ChevronRight, Dumbbell, FileUp, KeyRound, LayoutGrid, Mail, PartyPopper, Pencil, Ruler, Send, ShieldCheck, Sparkles, SunMoon, Target, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
 import { Card, H2, Page, Quiet } from "@/components/kit"
 import { Dot, Switch } from "@/components/arrange"
 import { last } from "@/lib/body"
@@ -49,6 +49,7 @@ export function Profile() {
       </Group>
       <Group title="Account">
         <Line href="#set-login" icon={KeyRound} color="var(--primary)" title="Password and devices" sub="Change it, or sign out everywhere" />
+        {m.mail && <Line href="#set-mail" icon={Mail} color="var(--primary)" title="Emails" sub={m.news ? "Important ones and news" : "Only important ones"} />}
         <Line href="#set-privacy" icon={ShieldCheck} color="var(--primary)" title="Privacy and your data" sub="Policy, download, delete account" />
       </Group>
       {m.owner && <Group title="Only for you, the owner">
@@ -178,7 +179,26 @@ function InvitePage() {
     </Page>
   )
 }
-export const SettingsPage = ({ id }: { id: string }) => (id === "invite" ? <InvitePage /> : id === "training" ? <Training /> : id === "body" ? <BodyPage /> : id === "coach" ? <CoachPage /> : id === "news" ? <News /> : id === "login" ? <LoginPage /> : id === "privacy" ? <PrivacyPage /> : id === "today" ? <TodayEdit back={up} /> : id === "goals" ? <GoalsEdit back={up} /> : <Profile />)
+/** Which emails come, in plain words. News is off until somebody wants it. */
+function MailPage() {
+  const m = useMe()!, s = useSend()
+  return (
+    <Page title="Emails" sub={`To ${m.email}`} back={up}>
+      <Toggle on={!!m.news} set={(on) => s.send(() => call("/api/news", { on }))} title="News about PanaFit" text="What is new in the app, now and then. Each email has a link to stop." />
+      <Err>{s.err}</Err>
+      {m.news && !m.emailOk && <p className="rounded-2xl bg-alert px-4 py-3 text-[15px]">Your address is not confirmed yet, so no news can come. <a href="#set-login" className="font-semibold text-link">Confirm it</a></p>}
+      <Card className="gap-2.5"><H2>Always</H2><ul className="grid list-disc gap-1.5 pl-5 text-[15px]">{["Codes and links that you ask for", "What you have to know: a longer break, a security problem, new terms", "A warning before an unused account is deleted"].map((x) => <li key={x}>{x}</li>)}</ul></Card>
+      <Quiet className="px-1.5">No advertising, no pictures that report back, and we do not see whether you open an email.</Quiet>
+    </Page>
+  )
+}
+/** From the link in an email, also without being logged in. A click is needed, because some mail programs open links by themselves. */
+export function NewsOff({ code }: { code: string }) {
+  const s = useSend(), [ok, setOk] = React.useState(false)
+  return <main className="mx-auto grid min-h-dvh max-w-[480px] content-center gap-4 px-5"><h1 className="text-[30px] leading-tight">{ok ? "You get no more news" : "Stop news from PanaFit?"}</h1><p>{ok ? "You can switch it on again in the settings of the app. Your account stays as it is." : "You then get only emails that you have to know about, such as a code you asked for."}</p><Err>{s.err}</Err>
+    {ok ? <Button onClick={() => { location.hash = "today"; location.reload() }}>Open PanaFit</Button> : <Button disabled={s.busy} onClick={() => s.send(async () => { await call("/api/news-off?t=" + code, {}); setOk(true) })}>Stop the news</Button>}</main>
+}
+export const SettingsPage = ({ id }: { id: string }) => (id === "invite" ? <InvitePage /> : id === "mail" ? <MailPage /> : id === "training" ? <Training /> : id === "body" ? <BodyPage /> : id === "coach" ? <CoachPage /> : id === "news" ? <News /> : id === "login" ? <LoginPage /> : id === "privacy" ? <PrivacyPage /> : id === "today" ? <TodayEdit back={up} /> : id === "goals" ? <GoalsEdit back={up} /> : <Profile />)
 function Details({ close }: { close: () => void }) {
   const p = useProfile(useMe()!)
   return <form className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); p.save(close) }}>{p.fields}<Err>{p.err}</Err><Button type="submit" disabled={p.busy}>Save</Button></form>

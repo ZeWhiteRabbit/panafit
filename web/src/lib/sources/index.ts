@@ -11,12 +11,8 @@ export const EXPORTS: Export[] = [
 ]
 /** Services that let a website connect. "next": in preparation. For members none works yet; the owner can connect their own Garmin. Apple Health and Samsung Health share data only through a phone app. */
 export const SERVICES: { name: string; about: string; next?: boolean }[] = [
-  { name: "Garmin", about: "Watches and bands", next: true },
-  { name: "Google Health", about: "Fitbit and Pixel Watch", next: true },
-  { name: "Oura", about: "Rings" },
-  { name: "Polar", about: "Watches and chest straps" },
-  { name: "WHOOP", about: "Bands" },
-  { name: "Withings", about: "Scales and watches" },
-  { name: "Suunto", about: "Watches" },
-  { name: "COROS", about: "Watches" },
+  { name: "Fitbit and Pixel Watch", about: "From your Google Health account", next: true },
+  { name: "Samsung Health", about: "Galaxy Watch and Galaxy Ring" },
+  { name: "Apple Health", about: "Apple Watch and iPhone" },
+  { name: "Garmin", about: "Needs Garmin's approval first" },
 ]

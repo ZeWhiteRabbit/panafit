@@ -27,7 +27,8 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 - Everything is stored in the EU: `JURISDICTION` stays `eu`.
 - What goes to Anthropic never identifies a person. Drinks, nicotine and the Health Score are never sent.
 - Health consent and AI consent are separate, and nothing is ticked beforehand.
-- An unconfirmed email address never gets a link for a new password: it could belong to a stranger.
+- An unconfirmed email address never gets a link for a new password, or an email of the owner: it could belong to a stranger.
+- News by email goes only to members who asked for it, and every such email can be stopped with a click. Emails hold no pictures and nothing that reports back.
 - A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`, and also `trust.py` in `panafit-website` and the data protection file (a private Claude document of the owner).
 - The privacy policy and the terms speak as PanaFit: "we". The owner's name stands there once, because the GDPR asks who is responsible.
 - AI for other members stays off until the owner says on the administration page that the commissioner in Cyprus was told about the transfer (Law 125(I)/2018, section 17). `aiFor` in `worker/src/hub.ts` decides that.

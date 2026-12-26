@@ -75,7 +75,7 @@ try:
     T('policy needed',y('/api/auth/join',J('dana@example.com',c1,policy=False))[0]==400 and y('/api/auth/join',J('dana@example.com',c1,policy='yes'))[0]==400)
     for w in ('short','aaaaaaaaaaaa','password123','dana@example.com',None,12345678901,'x'*201):T('weak password '+str(w)[:12],y('/api/auth/join',J('dana@example.com',c1,password=w))[0]==400)
     dana=signup('Dana@Example.com ','Dana','dana',c1.lower().replace('-',' '));T('code stays on',alex('/api/owner')[1]['codes'][0]['on'] is True and alex('/api/owner')[1]['codes'][0]['used']==1);T('works for the next person',U()('/api/auth/check',J('x1@example.com',c1))[0]==200)
-    p=one("select policy,policy_at,invite,password from person where username='dana'");T('policy stored',p[0]=='2026-12-26.4' and abs(p[1]-time.time())<20 and p[2]==c1,p);T('password scrambled',PW not in p[3] and p[3].startswith('3$') and len(p[3])==99 and p[3]!=one("select password from person where username='alex'")[0])
+    p=one("select policy,policy_at,invite,password from person where username='dana'");T('policy stored',p[0]=='2026-12-26.5' and abs(p[1]-time.time())<20 and p[2]==c1,p);T('password scrambled',PW not in p[3] and p[3].startswith('3$') and len(p[3])==99 and p[3]!=one("select password from person where username='alex'")[0])
     T('tokens are hashed',not any(dana.c.split('=')[1] in str(r) for r in sql('select * from session')))
     # one code for several people at the same moment
     c2=new(1);res=[];th=[threading.Thread(target=lambda e:res.append(U()('/api/auth/join',J(e,c2))[0]),args=(f'r{i}@example.com',)) for i in (1,2,3)];[h.start() for h in th];[h.join() for h in th];T('a code for many',res==[200]*3,res)
