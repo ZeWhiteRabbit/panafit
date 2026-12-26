@@ -28,7 +28,7 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 - What goes to Anthropic never identifies a person. Drinks, nicotine and the Health Score are never sent.
 - Health consent and AI consent are separate, and nothing is ticked beforehand.
 - An unconfirmed email address never gets a link for a new password: it could belong to a stranger.
-- A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`, and also `trust.py` in `panafit-website` and the data protection file (`compliance/` in `panalabs-website`).
+- A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`, and also `trust.py` in `panafit-website` and the data protection file (a private Claude document of the owner).
 - The privacy policy and the terms speak as PanaFit: "we". The owner's name stands there once, because the GDPR asks who is responsible.
 - No key for Anthropic goes into the running app before the commissioner in Cyprus was told about the transfer (Law 125(I)/2018, section 17).
 
