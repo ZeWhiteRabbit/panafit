@@ -60,4 +60,9 @@ try:
     # pages
     p=U();c,t=p('/privacy');T('privacy page',c==200 and b'Your rights' in t and b'9(2)(a)' in t);c,t=p('/terms');T('terms page',c==200 and b'medical device' in t);c,t=p('/.well-known/security.txt');T('security.txt',c==200 and b'Contact: mailto:' in t and p.r.getheader('Content-Type').startswith('text/plain'),p.r.getheaders());c,t=p('/nothing/here');T('a page for wrong addresses',c==404 and b'nothing here' in t,(c,t[:80]))
     p('/');h=p.r.getheader('Content-Security-Policy');T('only our own scripts run',"'unsafe-inline'" not in h.split('script-src')[1].split(';')[0] and h.count('sha256-')==3,h);T('one policy',h.count('default-src')==1)
+    # AI for others only after the commissioner was told
+    B.sql("delete from setting where k in ('ai_told','mail')");B.restart(ANTHROPIC_API_KEY='sk-ant-api03-made-up');free();a=U();a('/api/auth/login',dict(email=box.OWNER,password=PW));a('/api/admin/open',{'password':PW});e=U();e('/api/auth/join',dict(email='erin@example.com',invite=code,password=PW,policy=True))
+    B.sql("update person set name='x',profile_at=1,health_at=1,ai=1,goal_at=1,plan_at=1,done_at=1");M=lambda u:u('/api/me')[1]['me']['aiReady'];T('AI for the owner only',M(a) is True and M(e) is False and e('/api/data')[1]['coach'] is False and a('/api/data')[1]['coach'] is True)
+    j=e('/api/coach',{'prompt':'x','question':'x'})[1].get('job');time.sleep(.6);r=e('/api/job/'+j);T('nothing is sent for others','not available yet' in r[1].get('error',''),r)
+    T('a member cannot open it',e('/api/admin',{'do':'ai_told','value':True})[0]==404);r=a('/api/admin',{'do':'ai_told','value':True});T('the owner opens it',r[1]['settings']['ai_told'] is True and M(e) is True and 'commissioner' in r[1]['log'][0]['what'],r[0]);a('/api/admin',{'do':'ai_told','value':False});T('and closes it',M(e) is False)
 finally:print('two        passed',ok[0],'failed',ok[1]);B.stop()

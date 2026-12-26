@@ -7,8 +7,9 @@ def below(pid):
     while todo:n=up.get(todo.pop(),[]);r+=n;todo+=n
     return r
 class Box:
-    def __init__(s,port,**env):
+    def __init__(s,port,told=True,**env):
         s.port,s.url=port,f'http://localhost:{port}';s.dir=tempfile.mkdtemp(prefix='panafit-');s.env={**dict(BASE_URL=s.url,OWNER_EMAIL=OWNER,OWNER_CODE=CODE,CLAUDE_BASE='http://127.0.0.1:1'),**env};s.p=None;atexit.register(s.stop);s.start()
+        if told:s.sql("insert into setting(k,v) values('ai_told','1')")      # as if the owner had already told the commissioner about AI
     def start(s):
         s.log=open(s.dir+'/log','a');a=['node_modules/.bin/wrangler','dev','-c','test/wrangler.jsonc','--port',str(s.port),'--inspector-port','0','--persist-to',s.dir+'/state','--show-interactive-dev-session=false','--log-level','log']
         for k,v in s.env.items():

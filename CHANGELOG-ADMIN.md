@@ -5,6 +5,7 @@ Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change t
 ## 1.1.0 · 2026-12-26
 **A second step for the owner**
 
+- AI works only for you until you say that the data protection commissioner was told, because health data then leaves the EU
 - The Overview page reminds you to protect your own login with a second step
 - Switch off the second login step of a member who lost their phone, after you made sure that it is really them
 - The Overview page says when an account was not used for two years

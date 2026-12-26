@@ -9,7 +9,7 @@ Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that fi
 - PanaFit now has terms of use. You accept them once, together with the new privacy policy
 - The privacy policy names your rights, the legal grounds, how long data is kept, and who helps us run the app
 - Very common passwords are refused, and passwords are stored with stronger protection
-- The coach says clearly that it is an AI
+- The coach says clearly that it is an AI, and the permission for AI says that the data goes to the USA
 - An account that nobody used for two years is deleted, a month after a warning by email
 
 ## 0.17.0 · 2026-12-26

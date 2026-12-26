@@ -21,7 +21,7 @@ export type Model = { id: string; name: string; line: string; price: Price }
 const ADMINS = admins as Version[], ADMIN = ADMINS[0].version
 export type Version = { version: string; date: string; title: string; new: string[]; owner?: string[] }
 export type View = {
-  now: number; url: string; places: [number, number]; members: Member[]; codes: Code[]; settings: { join_off: boolean; ai_off: boolean; notice: string; debug: boolean; mail: boolean }
+  now: number; url: string; places: [number, number]; members: Member[]; codes: Code[]; settings: { join_off: boolean; ai_off: boolean; ai_told?: boolean; notice: string; debug: boolean; mail: boolean }
   mail: { from: string; bad: { at: number; why: string } | null }
   ai: { key: boolean; from: "page" | "secret" | ""; last: string; models: { coach: string; rest: string }; prices: Record<string, Price>; each: number; all: number; days: number[] }
   system: { version: string; admin: string; started: number; steps: [number, number]; data: number; place: string; errors: { at: number; what: string }[] }
@@ -71,6 +71,7 @@ function attention(v: View) {
   if (wait) out.push([`${wait} ${wait === 1 ? "member has" : "members have"} not confirmed the new terms and privacy policy`, "The app asks them the next time they open it.", "members"])
   if (v.settings.mail && v.mail.bad) out.push(["The last email was not sent", v.mail.bad.why, "overview"])
   if (v.settings.join_off) out.push(["New accounts are closed", "Codes do not work until you open them again.", "overview"])
+  if (v.ai.key && !v.settings.ai_told && v.members.length > 1) out.push(["AI waits for your letter", "Only you can use it until the data protection commissioner was told.", "ai"])
   if (v.settings.ai_off) out.push(["AI is off for everybody", "The coach, plans and Sunday insights wait.", "ai"])
   return out
 }
@@ -179,6 +180,7 @@ function Ai() {
           : <div className="flex gap-2"><Button size="sm" variant={a.key ? "secondary" : "default"} onClick={() => open("add")}>{a.key ? "Replace" : "Connect a key"}</Button>{a.from === "page" && <Button size="sm" variant="ghost" onClick={() => open("drop")}>Remove</Button>}</div>}
         <Quiet>The key is checked with Anthropic, then kept in PanaFit's own storage at Cloudflare. It cannot be read again here, and it is not in the debug log.</Quiet></Card>
       <Card className="gap-1"><H2>Models</H2><ul>{([["coach", "Coach chat"], ["rest", "Plans and Sunday insights"]] as const).map(([j, t]) => <Row key={j} onClick={a.key ? () => start(j) : undefined}><Two a={t} b={`${title(a.models[j])}: ${cost(a.prices[a.models[j]])}`} /></Row>)}</ul>{!a.key && <Quiet>Connect a key to choose models.</Quiet>}{bad && !job && <Err>{bad}</Err>}</Card>
+      <Card className="gap-2.5"><H2>AI for other members</H2><div className="flex items-center gap-3"><Two a="I told the data protection commissioner" b={v.settings.ai_told ? "AI works for members who allow it" : "Until then, AI works only for you"} /><Switch on={!!v.settings.ai_told} set={(x) => act({ do: "ai_told", value: x }, x ? "Members can use AI now" : "AI works only for you")} label="I told the data protection commissioner" /></div><Quiet>AI sends health data to the USA. The law of Cyprus asks you to tell the commissioner before that happens (Law 125(I)/2018, section 17). The letter is in your data protection file.</Quiet></Card>
       <Card className="gap-2.5"><H2>Limits</H2><div className="flex items-center gap-3"><Two a="AI for everybody" b={v.settings.ai_off ? "Off" : "On, for members who allowed it"} /><Switch on={!v.settings.ai_off} set={(x) => act({ do: "ai_off", value: !x }, x ? "AI is on" : "AI is off")} label="AI for everybody" /></div><Quiet>At most {a.each} answers a day for each member and {num(a.all)} for everybody together. Today: {num(a.days[a.days.length - 1])}. The limits are in worker/wrangler.jsonc.</Quiet></Card>
       <Sheet open={!!job} onClose={() => setJob("")} title={job === "coach" ? "Model for the coach chat" : "Model for plans and insights"}>{job && <form className="grid gap-3.5" onSubmit={async (e) => { e.preventDefault(); if (await act({ do: "model", for: job, model: pick, price: chosen }, `${title(pick)} answers from now on`)) { setJob(""); load() } }}>
         {all ? <div role="radiogroup" aria-label="Model" className="grid gap-2">{all.map((m) => <label key={m.id} className={cn("flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl bg-card px-4 py-2.5", pick === m.id && "ring-2 ring-primary")}><input type="radio" name="model" className="size-5 shrink-0 accent-(--primary)" checked={pick === m.id} onChange={() => show(m.id)} /><Two a={m.name} b={<>{LINE[m.line]}<br />{cost(m.price)}</>} /></label>)}</div> : bad ? <Err>{bad}</Err> : <p>Asking Anthropic for the list…</p>}

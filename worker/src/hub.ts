@@ -113,6 +113,8 @@ export class Hub extends DurableObject<Env> {
   private member(pid: string) { return inside(this.env.MEMBER, this.env).getByName(pid) }
   private keeper() { return inside(this.env.KEEPER, this.env).getByName("keeper") }
   private aiKey() { return this.secret("ai_key") || this.env.ANTHROPIC_API_KEY || "" }
+  /** AI sends health data out of the EU. In Cyprus the data protection commissioner must hear of that first, so it works for other members only after the owner said that this is done. */
+  private aiFor(p?: Person) { return !!p && !!this.aiKey() && (p.email === this.owner || !!this.setting("ai_told")) }
   private person(id: string) { return this.db.one<Person>("SELECT * FROM person WHERE id=?", id) }
   /** The owner's log. A member is kept as a number, so nothing about them stays after they leave. */
   private note(what: string, pid: string | null = null) { this.db.run("INSERT INTO log(at,what,person) VALUES(?,?,?)", now(), what, pid) }
@@ -272,7 +274,7 @@ export class Hub extends DurableObject<Env> {
   private age(dob: string) { const t = this.today(); return Number(t.slice(0, 4)) - Number(dob.slice(0, 4)) - (t.slice(5) < dob.slice(5) ? 1 : 0) }
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
-    return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: !!this.aiKey(), step: this.step(p),
+    return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), step: this.step(p),
       watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
   }
   private nameProblem(u: string, pid: string) {
@@ -344,6 +346,7 @@ export class Hub extends DurableObject<Env> {
   private async claude(pid: string, prompt: string, kind: string, part?: (t: string) => void): Promise<{ text?: string; truncated?: boolean; error?: string }> {
     const key = this.aiKey(), today = this.today(), p = this.person(pid)
     if (!key || !p) return { error: "The coach is not available yet." }
+    if (key && !this.aiFor(p)) return { error: "The coach is not available yet." }
     if (this.setting("ai_off")) return { error: "AI is switched off for everybody at the moment." }
     if ((this.db.one("SELECT n FROM ai WHERE day=? AND person=?", today, pid)?.n ?? 0) >= Number(this.env.AI_PER_PERSON_PER_DAY) || (this.db.one("SELECT SUM(n) s FROM ai WHERE day=?", today).s ?? 0) >= Number(this.env.AI_TOTAL_PER_DAY)) return { error: "The daily limit for AI answers is reached. It resets at midnight." }
     this.db.run("INSERT INTO ai(day,person,n) VALUES(?,?,1) ON CONFLICT(day,person) DO UPDATE SET n=n+1", today, pid)
@@ -389,7 +392,7 @@ export class Hub extends DurableObject<Env> {
     if (!p?.health_at) return true
     const help: Helper = { ask: (q, kind) => this.claude(pid, q, kind), still: async () => { const x = this.person(pid); return { health: !!x?.health_at, ai: !!x?.ai } } }
     try {
-      const done = await this.member(pid).insights(at, due, first, { ai: !!p.ai && !!this.aiKey(), patterns: !!p.ai_patterns }, help)
+      const done = await this.member(pid).insights(at, due, first, { ai: !!p.ai && this.aiFor(p), patterns: !!p.ai_patterns }, help)
       if (done && !first) this.db.run("UPDATE person SET sunday=? WHERE id=?", due, pid)
       return done
     } catch (e) { this.oops(e, "insights"); return false }
@@ -507,7 +510,7 @@ export class Hub extends DurableObject<Env> {
       now: t, url: this.env.BASE_URL, places: [people.length, this.places],
       members: people.map((p) => { const mine = p.email === this.owner; return { id: p.id, email: p.email, name: p.name, username: p.username, joined: p.created, seen: p.seen, step: this.step(p), tag: this.tag(p.id), paused: !!p.paused_at, owner: mine, two: !!p.two, ai: month.get(p.id)?.n ?? 0, here: here.get(p.id)?.n ?? 0, asked: asked.get(p.id)?.at ?? null, code: mine ? "" : p.invite ?? "", alias: mine ? "" : alias.get(p.invite) ?? "", policy: p.policy === POLICY, email_ok: !!p.email_at } }),
       codes: codes.map((c) => ({ code: c.code, alias: c.label ?? "", used: c.used, on: c.expires > t, made: c.created })),
-      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing() },
+      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
       ai: { key: !!key, from: this.secret("ai_key") ? "page" : key ? "secret" : "", last: key.slice(-4), models, prices: Object.fromEntries(Object.values(models).map((m) => [m, this.priceOf(m)])), each: Number(this.env.AI_PER_PERSON_PER_DAY), all: Number(this.env.AI_TOTAL_PER_DAY), days: Array.from({ length: 14 }, (_, i) => per.get(iso(d - 13 + i))?.n ?? 0) },
       system: { version: VERSION, admin: ADMIN, started: db.one("SELECT at FROM release ORDER BY id DESC LIMIT 1").at as number, steps: [STEPS.length, MEMBER_STEP], data: this.setting("size") ?? this.ctx.storage.sql.databaseSize, place: this.env.JURISDICTION, errors: db.rows("SELECT at,line what FROM journal WHERE level='ERROR' AND at>? ORDER BY id DESC LIMIT 30", t - 7 * DAY).map((e) => ({ at: e.at, what: e.what.split(" | ")[0].slice(0, 160) })) },
@@ -551,6 +554,7 @@ export class Hub extends DurableObject<Env> {
         this.note(`Set the model for ${j.for === "coach" ? "the coach" : "plans and insights"}: ${model}`); return {}
       }
       case "join_off": this.set("join_off", on); this.note(on ? "Closed new accounts" : "Opened new accounts"); return {}
+      case "ai_told": this.set("ai_told", on ? now() : 0); this.note(on ? "Said that the data protection commissioner was told about AI" : "Closed AI for other members"); return {}
       case "ai_off": this.set("ai_off", on); this.note(on ? "Switched AI off for everybody" : "Switched AI on again"); return {}
       case "mail": {
         if (on) { this.limit("key", 10, 3600, "Too many tries. Wait an hour."); const bad = await this.mail(boss.email, pinMail("123456")); if (bad) throw new Refuse(400, bad) }      // only if the owner gets one
@@ -626,7 +630,7 @@ export class Hub extends DurableObject<Env> {
     switch (a.path) {
       case "/api/me": try { return send(200, { me: this.me(this.who(a)) }) } catch (e) { if (e instanceof Refuse) return send(200, { me: null }); throw e }
       case "/api/username": { const p = this.who(a), n = (a.q.get("u") ?? "").replace(/^@+/, ""); this.limit("name:" + p.id, 80, 600); const why = this.nameProblem(n, p.id); return send(200, { ok: !why, why }) }
-      case "/api/data": { const p = this.who(a, true), q = a.q.get("today") ?? "", t = num(this.today()); return send(200, await this.member(p.id).data(/^\d{4}-\d\d-\d\d$/.test(q) && Math.abs(num(q) - t) <= 1 ? q : iso(t), !!p.ai && !!this.aiKey())) }
+      case "/api/data": { const p = this.who(a, true), q = a.q.get("today") ?? "", t = num(this.today()); return send(200, await this.member(p.id).data(/^\d{4}-\d\d-\d\d$/.test(q) && Math.abs(num(q) - t) <= 1 ? q : iso(t), !!p.ai && this.aiFor(p))) }
       case "/api/tracker": return send(200, { link: await this.member(this.who(a, true).id).link() })
       case "/api/fresh": { const p = this.who(a, true); if (p.watch && !p.watch_bad) this.ctx.waitUntil(this.follow(p.id, 900)) }      // somebody opened the app: look for this morning's data
         return send(200, { ...(await this.member(this.who(a, true).id).fresh()), notice: this.setting("notice") || "", version: VERSION })      // a tiny question the open app asks every 5 minutes

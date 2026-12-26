@@ -121,6 +121,8 @@ AI needs three yeses: a key from the owner, the owner's switch, and the consent 
 
 Before anything leaves, `anonymous()` in `worker/src/ai.ts` takes out names, usernames, email addresses, phone numbers and links, also from what the person typed. Weight needs a consent of its own. Drinks, nicotine and the Health Score are never sent. The answer is read as a stream, and the app asks for the text so far twice a second.
 
+**Who can use it:** the owner, as soon as there is a key. For every other member AI stays off until the owner says on the administration page that the data protection commissioner in Cyprus was told (Law 125(I)/2018, section 17), because health data then leaves the EU. `aiFor` in `worker/src/hub.ts` decides that for the coach, plans and Sunday insights.
+
 Limits: 15 answers a day for each member and 300 for everybody together (`worker/wrangler.jsonc`).
 
 ## Security and privacy

@@ -91,7 +91,7 @@ function CoachPage() {
   const m = useMe()!, s = useSend()
   return (
     <Page title="AI coach" sub="You decide what the coach may use." back={up}>
-      <Toggle on={m.ai} set={(ai) => s.send(async () => { await call("/api/consent", { ai }); await load() })} title="Use AI for coaching" text="Sends the values needed for an answer to Anthropic, without your name. On Sundays it also sends your new insights and how your plan went. When off, nothing is sent." />
+      <Toggle on={m.ai} set={(ai) => s.send(async () => { await call("/api/consent", { ai }); await load() })} title="Use AI for coaching" text="Sends the values needed for an answer to Anthropic in the USA, without your name. On Sundays it also sends your new insights and how your plan went. When off, nothing is sent." />
       {m.ai && <Toggle on={!!m.aiPatterns} set={(aiPatterns) => s.send(() => call("/api/consent", { aiPatterns }))} title="Look for patterns every week" text="Every Sunday the AI gets half of your daily values from the last six months: sleep, heart, stress, steps and workouts. It can find patterns the app does not check itself." />}
       {m.ai && <Toggle on={m.aiWeight} set={(aiWeight) => s.send(() => call("/api/consent", { aiWeight }))} title="Let the coach use my weight goal" text="Adds your weight, goal and recent change, rounded. Still without your name, height or exact age." />}
       <Err>{s.err}</Err>
