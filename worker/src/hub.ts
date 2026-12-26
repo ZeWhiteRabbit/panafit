@@ -303,7 +303,7 @@ export class Hub extends DurableObject<Env> {
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
     return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), step: this.step(p),
-      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null }
+      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null, since: wall(this.env.TZ, p.created * 1000).date }
   }
   private nameProblem(u: string, pid: string) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return "Use 3 to 20 letters, numbers or underscores."
@@ -336,16 +336,17 @@ export class Hub extends DurableObject<Env> {
   private async onboard(p: Person, j: O) {
     const col = ({ goal: "goal_at", plan: "plan_at", done: "done_at" } as Record<string, string>)[String(j.step)]
     if (!col) throw new Refuse(400, "Bad request")
-    if (j.step === "goal") await this.member(p.id).state(Object.fromEntries(["goal", "event", "sports", "days", "limit", "around"].filter((k) => k in j).map((k) => [k, j[k]])))
+    if (j.step === "goal") { const bad = await this.member(p.id).state(Object.fromEntries(["goal", "event", "sports", "days", "limit", "around"].filter((k) => k in j).map((k) => [k, j[k]]))); if (bad) throw new Refuse(400, bad) }
     this.db.run(`UPDATE person SET ${col}=COALESCE(${col},?) WHERE id=?`, now(), p.id)
   }
-  private async remove(pid: string) {
+  /** Returns whether there was still an account to delete. */
+  private async remove(pid: string): Promise<boolean> {
     await this.keeper().gone(pid, "all")
     const p = this.person(pid)
     for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, pid)
-    this.db.run("DELETE FROM person WHERE id=?", pid); this.orphans(pid)
+    const was = this.db.run("DELETE FROM person WHERE id=?", pid) > 0; this.orphans(pid)
     if (p) this.db.run("DELETE FROM reset WHERE email=?", p.email)
-    await this.member(pid).wipe()
+    await this.member(pid).wipe(); return was
   }
 
   // ---------------------------------------------------------------- AI
@@ -478,7 +479,7 @@ export class Hub extends DurableObject<Env> {
     db.run("DELETE FROM session WHERE expires<?", t); db.run("DELETE FROM reset WHERE expires<?", t); db.run("DELETE FROM admin_open WHERE until<?", t); db.run("DELETE FROM ask WHERE at<?", t - 7 * DAY); db.run("DELETE FROM hit WHERE at<?", t - DAY); db.run("DELETE FROM invite_code WHERE maker IS NOT NULL AND used=0 AND expires<?", t)
     db.run("DELETE FROM ai WHERE day<?", iso(num(today) - 90)); db.run("DELETE FROM log WHERE at<?", t - 365 * DAY); db.run("DELETE FROM journal WHERE at<?", t - KEEP_LOG * DAY); db.run("DELETE FROM journal WHERE id<(SELECT MAX(id)-50000 FROM journal)")
     this.use.flush(); this.use.tidy()
-    for (const r of db.rows("SELECT id,created FROM person WHERE profile_at IS NULL AND created<? AND email<>?", t - 7 * DAY, this.owner)) { this.use.left(r.created); await this.remove(r.id) }      // never finished signing up
+    for (const r of db.rows("SELECT id,created FROM person WHERE profile_at IS NULL AND created<? AND email<>?", t - 7 * DAY, this.owner)) if (await this.remove(r.id)) this.use.left(r.created)      // never finished signing up
     if (this.mailing()) for (const r of db.rows("SELECT id,email,email_at,idle_at FROM person WHERE seen<? AND email<>?", t - (IDLE - WARN) * DAY, this.owner)) {      // only while emails are on, so nobody loses an account without a warning
       if (!r.email_at) continue
       if (!r.idle_at) { if (!(await this.mail(r.email, idleMail(this.env.BASE_URL, WARN)))) { db.run("UPDATE person SET idle_at=? WHERE id=?", t, r.id); this.write("INFO", "told about an unused account", { member: this.tag(r.id) }) } }
@@ -749,7 +750,7 @@ export class Hub extends DurableObject<Env> {
     const m = this.member(p.id), fine = (why: string) => { if (why) throw new Refuse(400, why) }
     switch (path) {
       case "/api/state":
-        await m.state(j)
+        fine(await m.state(j))
         if ("planAnswer" in j) this.did(p, "plan" in j ? "change:yes" : "change:no"); else if (j.plan) this.did(p, "do:plan")
         if ("goals" in j || "goalOrder" in j) this.did(p, "do:goals")
         if ("todayOrder" in j || "todayHide" in j) this.did(p, "do:layout")

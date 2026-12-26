@@ -139,12 +139,16 @@ try:
     for b_ in ({'at':now,'kind':'beer','n':5},{'at':now,'kind':'water','n':9e9},{'at':now,'kind':'water','n':True},{'at':'2099-01-01T10:00','kind':'water','n':250},{'at':ds,'kind':'water','n':250},{'at':ds+'T25:00','kind':'water','n':250},{'at':now,'kind':'nicotine','n':1},{'at':now,'kind':'nicotine','n':1,'what':'cigar'},{'at':now,'kind':'nicotine','n':1.5,'what':'vape'},{'at':now,'kind':'nicotine','n':61,'what':'vape'},{'at':now,'kind':'water','n':250,'what':'vape'},{}):T('bad drink '+str(b_),dana('/api/drink',b_)[0]==400)
     alex('/api/drink',{'remove':x});T('cannot remove for others',len(dana('/api/data')[1]['intake'])==2);dana('/api/drink',{'remove':x});T('drink removed',len(dana('/api/data')[1]['intake'])==1);T('drinks need sign-in',U()('/api/drink',{'at':now,'kind':'water','n':250})[0]==401)
     y=dana('/api/drink',{'at':now,'kind':'nicotine','n':2,'what':'pouch'});T('nicotine saved',y[0]==200 and dana('/api/data')[1]['intake'][-1][1:]==[now,'nicotine',2,'pouch'] and any(q.get('product')=='pouch' and q['unit']=='times' for q in dana('/api/export')[1]['drinks']),dana('/api/data')[1]['intake']);dana('/api/drink',{'remove':y[1]['id']})
+    # a setting that makes no sense is refused, and leaves the others alone
+    was=dana('/api/data')[1]['state'];odd=[{'days':'four'},{'days':0},{'days':99},{'limit':-5},{'theme':'pink'},{'theme':['dark']},{'maxhr':9999},{'height':'<b>'},{'sports':'Run'},{'sports':[1,2]},{'todayOrder':{'a':1}},{'done':{'x':1}},{'done':{'2026-12-01':'yes'}},{'goals':{'steps':'many'}},{'goals':[1]},{'weightGoal':{'kg':5,'from':80,'d':'2026-12-01'}},{'weightGoal':'75'},{'plan':'x'},{'plan':[1]},{'plan':{'a':'x'*130000}},{'goal':'x'*500},{'seen':None},{'quiet':{'k':1}}]
+    T('odd settings are refused',[o for o in odd if dana('/api/state',o)[0]!=400]==[],[list(o) for o in odd if dana('/api/state',o)[0]!=400]);T('also together with a good one',dana('/api/state',{'theme':'dark','days':'x'})[0]==400 and dana('/api/data')[1]['state']==was)
+    T('good ones are kept',dana('/api/state',{'maxhr':0,'height':0,'weightGoal':None,'plan':None,'quiet':{'k':'a','d':'2026-12-01'},'done':{'2026-12-01':1,'2026-12-02':0},'goals':{'steps':9000,'kmRun':12.5}})[0]==200);T('and an odd first goal',alex('/api/onboard',{'step':'goal','goal':'fit','days':'x'})[0]==400)
     # many saves at once: none may be lost
     import concurrent.futures as F
-    names=('todayOrder','todayHide','goalOrder','theme','maxhr','height','limit','days')
+    names=('todayOrder','todayHide','goalOrder','theme','maxhr','height','limit','days');val=lambda n,i:[n,str(i)] if 'Order' in n or 'Hide' in n else ('dark','light')[i%2] if n=='theme' else i+{'days':1,'limit':30}.get(n,150)
     for i in range(6):
-        with F.ThreadPoolExecutor(8) as ex:list(ex.map(lambda n:dana('/api/state',{n:[n,str(i)] if 'Order' in n or 'Hide' in n else i}),names))
-        s_=dana('/api/data')[1]['state'];bad=[n for n in names if s_[n] not in (i,[n,str(i)])];T('parallel saves '+str(i),not bad,bad)
+        with F.ThreadPoolExecutor(8) as ex:list(ex.map(lambda n:dana('/api/state',{n:val(n,i)}),names))
+        s_=dana('/api/data')[1]['state'];bad=[n for n in names if s_[n]!=val(n,i)];T('parallel saves '+str(i),not bad,bad)
     dana('/api/state',{'todayOrder':[],'todayHide':[],'goalOrder':[],'theme':'','maxhr':181,'height':0,'limit':45,'days':3})
     # weight
     dstr=today.isoformat();old=(today-dt.timedelta(9)).isoformat();T('weight saved',dana('/api/weight',{'date':dstr,'kg':71.26})[0]==200 and dana('/api/data')[1]['weights']==[{'date':dstr,'kg':71.3}],dana('/api/data')[1]['weights']);T('weight private',alex('/api/data')[1]['weights']==[] and '71.3' not in json.dumps(alex('/api/export')[1]));T('weight in export',dana('/api/export')[1]['weights']==[{'date':dstr,'kg':71.3}])

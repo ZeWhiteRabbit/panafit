@@ -37,7 +37,7 @@ export function Plan() {
   const mark = (d: PlanDay) => save("done", { ...s.done, [key(d.date)]: d.done ? 0 : 1 })
   const o = open == null ? null : days[open]
   const at = planWeek(0), these = week(0).filter((d) => d.session), did = these.filter((d) => d.done).length
-  const now = !p ? { value: these.length ? `${did} of ${these.length} done` : "Nothing planned", part: these.length ? did / these.length : null } : at < 0 ? { value: `Starts ${dayMonth(parseDay(p.start))}`, part: null } : at >= p.weeks.length ? { value: "Finished", part: 1 } : { value: `Week ${at + 1} of ${p.weeks.length}`, part: (at + 1) / p.weeks.length }
+  const now = !p ? { value: these.length ? `${did} of ${these.length} done` : "Starts next week", part: these.length ? did / these.length : null } : at < 0 ? { value: `Starts ${dayMonth(parseDay(p.start))}`, part: null } : at >= p.weeks.length ? { value: "Finished", part: 1 } : { value: `Week ${at + 1} of ${p.weeks.length}`, part: (at + 1) / p.weeks.length }
   const focus = !p ? "A simple mix of your sports, until you build your own." : inside && p.weeks[n].focus ? p.weeks[n].focus.replace(/[.\s]*$/, ".") : ""
   const store = (sessions: Session[]) => save("plan", { ...p!, weeks: p!.weeks.map((x, i) => (i === n ? { ...x, sessions: [...sessions].sort((a, b) => a.day - b.day) } : x)) })
   function put(old: Session | null, next: Session) {
@@ -56,7 +56,7 @@ export function Plan() {
       </Card>
       {list.map((d) => { const now = !w && d.i === DOW, dn = d.done, x = d.session!; return (
         <div key={d.i} className="relative"><Row sport={x.sport} over={now ? "Today" : weekday(d.date)} title={x.title} sub={d.act ? `${dur(d.act.min)} done${key(d.act.date) === key(d.date) ? "" : " on " + weekday(d.act.date)}, ${x.minutes} planned` : sub(x)} className={cn(now && "bg-secondary")} right={dn ? <Done /> : now && !d.eased ? <Button size="sm" className="relative z-10" onClick={() => mark(d)}>Done</Button> : null} /><button type="button" className="absolute inset-0 rounded-3xl" aria-label={`Open ${x.title}, ${weekday(d.date)}`} onClick={() => setOpen(d.i)} /></div>) })}
-      {!list.length && <Card><p>{p ? "No sessions this week." : "Nothing planned."}</p></Card>}
+      {!list.length && <Card><p>{p ? "No sessions this week." : w < 0 ? "Nothing was planned yet." : w ? "Nothing planned." : "Nothing left this week. Your starter plan goes on next Monday."}</p></Card>}
       {focus && <Quiet className="px-1.5">{p ? "Focus: " + focus[0].toLowerCase() + focus.slice(1) : focus}</Quiet>}
       {list.length > 0 && rest.length > 0 && <Quiet className="px-1.5">{list.some((d) => d.done) ? `${list.filter((d) => d.done).length} of ${list.length} done. ` : ""}Rest: {rest.map((d) => weekday(d.date)).join(", ")}</Quiet>}
       <p role="status" className="px-1.5 text-[15px] empty:hidden">{msg}</p>

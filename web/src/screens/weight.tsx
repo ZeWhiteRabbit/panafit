@@ -32,9 +32,9 @@ function Entry({ was, close }: { was: Weigh | null; close: () => void }) {
   const { weights: w } = useStore(), [v, setV] = React.useState(was ? String(was.kg) : w.length ? k1(last(w).kg) : ""), [d, setD] = React.useState(was?.date ?? key(TODAY)), [err, setErr] = React.useState("")
   const kg = Math.round(parseFloat(v.replace(",", ".")) * 10) / 10
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!(kg >= 30 && kg <= 350)) return setErr("Enter a weight between 30 and 350 kg."); if (!d || d > key(TODAY)) return setErr("Choose today or an earlier day."); if (was && was.date !== d) setWeight(was.date, null); setWeight(d, kg); close() }}>
+    <form className="grid gap-4" noValidate onSubmit={(e) => { e.preventDefault(); if (!(kg >= 30 && kg <= 350)) return setErr("Enter a weight between 30 and 350 kg."); if (!d || d > key(TODAY)) return setErr("That day is still to come. Choose today or an earlier one."); if (was && was.date !== d) setWeight(was.date, null); setWeight(d, kg); close() }}>
       <div className="grid grid-cols-2 gap-3.5"><Field label="Weight, in kg"><Input id="w-kg" inputMode="decimal" autoComplete="off" value={v} onFocus={(e) => e.target.select()} onChange={(e) => { setV(e.target.value); setErr("") }} /></Field><Field label="Day"><Input id="w-day" type="date" max={key(TODAY)} value={d} onChange={(e) => setD(e.target.value)} /></Field></div>
-      {err && <p role="alert">{err}</p>}<Button type="submit">Save</Button>{was && <Button variant="ghost" onClick={() => { setWeight(was.date, null); close() }}>Remove this entry</Button>}
+      {err && <p role="alert" className="rounded-2xl bg-alert px-4 py-3 text-[15px]">{err}</p>}<Button type="submit">Save</Button>{was && <Button variant="ghost" onClick={() => { setWeight(was.date, null); close() }}>Remove this entry</Button>}
     </form>
   )
 }
@@ -66,8 +66,8 @@ function Who() {
 }
 export function Weight() {
   const s = useStore(), w = s.weights, [span, setSpan] = React.useState("90"), [open, setOpen] = React.useState<"" | "add" | "goal">(""), [edit, setEdit] = React.useState<Weigh | null>(null), [all, setAll] = React.useState(false), n = +span
-  const close = () => { setOpen(""); setEdit(null) }, add = <Button onClick={() => setOpen("add")}>{w.length ? "Add weight" : "Add your first weight"}</Button>
-  const sheets = <><Sheet open={open === "add" || !!edit} onClose={close} title={edit ? "Edit weight" : "Add weight"}>{(open === "add" || edit) && <Entry key={edit?.date ?? "new"} was={edit} close={close} />}</Sheet><Sheet open={open === "goal"} onClose={close} title="Goal weight">{open === "goal" && <GoalForm close={close} />}</Sheet></>
+  const close = () => { setOpen(""); setEdit(null) }, add = <Button onClick={() => setOpen("add")}>{w.length ? "Log today's weight" : "Add your first weight"}</Button>
+  const sheets = <><Sheet open={open === "add" || !!edit} onClose={close} title={edit ? "Edit this entry" : "Log your weight"}>{(open === "add" || edit) && <Entry key={edit?.date ?? "new"} was={edit} close={close} />}</Sheet><Sheet open={open === "goal"} onClose={close} title="Goal weight">{open === "goal" && <GoalForm close={close} />}</Sheet></>
   if (!w.length) return <Page title="Weight" back={["goals", "Goals"]} head={{ tone: "body", name: "Weight", tip: "weight", value: "No entry yet", icon: Scale }}><Card><p>Weigh yourself when it suits you. Once a week is enough to see a trend.</p>{add}</Card><Who />{sheets}</Page>
   const x = last(w), h = s.height, b = h ? bmi(x.kg, h) : 0, [lo, hi] = h ? healthy(h) : [0, 0], young = (who()?.age ?? 30) < 20, g = goalLine(), p = pace(w), goal = s.weightGoal
   const before = [...w].reverse().find((q) => daysAgo(parseDay(q.date)) - daysAgo(parseDay(x.date)) >= 25), diff = before ? x.kg - before.kg : null

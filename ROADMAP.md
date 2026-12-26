@@ -4,7 +4,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 
 | Goal | What it means | Done |
 |---|---|---|
-| Online | Website and app run at Cloudflare, and the first account works. | 3 of 5 |
+| Online | Website and app run at Cloudflare, and the first account works. | 4 of 5 |
 | First tracker | A member connects a tracker, and new data arrives by itself. | 3 of 9 |
 | Closed beta | 25 people use it, and what they say decides what comes next. | 10 of 12 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
@@ -17,7 +17,6 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 
 ## Next
 
-- [ ] Repair the small things found while testing the live app
 - [ ] Fitbit and Pixel Watch, through Google Health
 - [ ] Apple Health: find a way without an app in the store. Apple shares health data only with apps on the phone **Help is welcome.**
 - [ ] Import files from more services **Help is welcome.**
@@ -49,6 +48,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] The administration page has its own version and changelog
 - [x] Pages for PanaLabs and PanaFit
 - [x] A public page about security and data protection, for members and for the companies behind the trackers
+- [x] Repair the small things found while testing the live app
 - [x] Members can invite friends with personal links
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

@@ -1,6 +1,6 @@
 # PanaFit: technical documentation
 
-For people who want to understand, change or run PanaFit. It describes version 0.19.0.
+For people who want to understand, change or run PanaFit. It describes version 0.20.0.
 
 ## Overview
 
@@ -99,7 +99,7 @@ Names of services appear only where a member picks one, and all are treated alik
 
 | Number | How | Where |
 |---|---|---|
-| Training readiness | Sleep 35 points, HRV 30, resting heart rate 15, recent training 20. HRV and heart rate count against your own last 28 days. From 75: train hard. From 50: go easy. Below: rest | `web/src/lib/store.ts` |
+| Training readiness | Sleep 28 points, HRV 26, body energy 26, resting heart rate 8, recent training 12. Body energy is the highest level of the day: 85 gives all points, 25 or less none. It already holds part of the other signals, so they give less. Without body energy in the last 28 days: sleep 35, HRV 30, resting heart rate 15, recent training 20. HRV and heart rate count against your own last 28 days. One known signal of the night is not enough for "train hard". From 75: train hard. From 50: go easy. Below: rest | `web/src/lib/store.ts` |
 | Health Score | The last 7 days of sleep, movement, heart, stress and, if you log them, drinks and nicotine | `web/src/lib/health.ts` |
 | Insights | Every Sunday from 18:00: groups of days are compared (for example nights after alcohol with other nights). Each finding must hold in enough days, be large enough, and hold again later | `worker/src/insights.ts` |
 

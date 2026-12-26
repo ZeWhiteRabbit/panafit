@@ -136,7 +136,7 @@
   {
    "id": "qa",
    "goal": "live",
-   "state": "next",
+   "state": "done",
    "who": "claude",
    "title": "Repair the small things found while testing the live app"
   },

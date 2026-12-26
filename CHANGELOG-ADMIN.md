@@ -2,6 +2,11 @@
 
 Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change that file, not this one.
 
+## 1.2.1 · 2026-12-26
+**Exact numbers**
+
+- Somebody who never finished signing up is counted once in the statistics, also when a clean-up is repeated
+
 ## 1.2.0 · 2026-12-26
 **Members invite members**
 

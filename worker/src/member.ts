@@ -17,7 +17,6 @@ export const MEMBER_STEP = STEPS.length
 
 const NUM: Record<string, [number, number]> = { sleep: [0, 24], deep: [0, 1], hrv: [1, 400], rhr: [20, 200], stress: [0, 100], steps: [0, 200000], act: [0, 20000], rest: [0, 6000], mod: [0, 1440], vig: [0, 1440], battery: [0, 100], bmax: [0, 100] }
 const ANUM: Record<string, [number, number]> = { min: [0.5, 5000], hr: [0, 250], max: [0, 260], km: [0, 2000], cal: [0, 30000] }
-const STATE = ["days", "done", "sports", "goals", "plan", "planPrev", "draft", "seen", "goal", "limit", "around", "event", "theme", "maxhr", "ready", "height", "weightGoal", "quiet", "planAnswer", "todayOrder", "todayHide", "news", "goalOrder"]
 const DRINKS: Record<string, [number, number]> = { water: [10, 5000], caffeine: [1, 2000], alcohol: [0.5, 500], nicotine: [1, 60] }      // ml, mg, grams of pure alcohol, and times
 const UNIT: Record<string, string> = { water: "ml", caffeine: "mg", alcohol: "g pure alcohol", nicotine: "times" }
 const NICOTINE = ["cigarette", "vape", "heated", "pouch", "gum"]
@@ -25,6 +24,16 @@ type O = Record<string, any>
 const pick = (o: O, spec: Record<string, [number, number]>): O => Object.fromEntries(Object.entries(spec).filter(([k, [a, b]]) => isNum(o[k]) && a <= o[k] && o[k] <= b).map(([k]) => [k, round(o[k], 4)]))
 const kilos = (x: unknown) => (isNum(x) && x >= 30 && x <= 350 ? round(x, 1) : null)
 const isObject = (o: unknown): o is O => !!o && typeof o === "object" && !Array.isArray(o)
+/** The settings a member's app may save, and what each may hold. Anything else is refused, so a fault or a trick cannot leave something behind that breaks the app at the next start. */
+const whole = (a: number, b: number, zero = false) => (x: unknown) => Number.isInteger(x) && ((zero && x === 0) || (a <= (x as number) && (x as number) <= b)), text = (n: number) => (x: unknown) => typeof x === "string" && x.length <= n, maybe = (f: (x: unknown) => boolean) => (x: unknown) => x === null || f(x)
+const names = (x: unknown) => Array.isArray(x) && x.length <= 100 && x.every(text(60)), sized = (n: number) => (x: unknown) => isObject(x) && JSON.stringify(x).length <= n, each = (n: number, f: (k: string, v: unknown) => boolean) => (x: unknown) => isObject(x) && Object.keys(x).length <= n && Object.entries(x).every(([k, v]) => f(k, v))
+const STATE: Record<string, (x: unknown) => boolean> = {
+  days: whole(1, 7), limit: whole(5, 600), seen: (x) => isNum(x) && x >= 0, maxhr: whole(100, 230, true), height: whole(120, 230, true),
+  goal: text(40), event: text(300), around: text(300), theme: (x) => x === "" || x === "light" || x === "dark", news: text(20), planAnswer: maybe(text(40)),
+  sports: names, todayOrder: names, todayHide: names, goalOrder: names, done: each(4000, (k, v) => isDay(k) && (v === 0 || v === 1)), goals: each(100, (k, v) => k.length <= 60 && isNum(v) && v >= 0 && v <= 1e6),
+  weightGoal: maybe((x) => isObject(x) && kilos(x.kg) !== null && kilos(x.from) !== null && isDay(String(x.d))), quiet: maybe((x) => isObject(x) && text(100)(x.k) && text(20)(x.d)),
+  ready: maybe(sized(5000)), plan: maybe(sized(120_000)), planPrev: maybe(sized(120_000)), draft: maybe(sized(120_000)),
+}
 
 /** How far a connected tracker is. back: the oldest day loaded so far. */
 export type Link = { service: string; since: number; last: number; back: string; done: boolean; bad: boolean; tries: number; next: number }
@@ -45,7 +54,11 @@ export class Member extends DurableObject<Env> {
   async wipe() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); this.made = false; this.life++; this.token = null }
   size() { return this.ctx.storage.sql.databaseSize }
 
-  state(j: O) { this.put("state", { ...this.get("state", {}), ...Object.fromEntries(Object.entries(j).filter(([k]) => STATE.includes(k))) }) }
+  state(j: O) {
+    const l = Object.entries(j).filter(([k]) => Object.hasOwn(STATE, k))
+    if (l.some(([k, v]) => !STATE[k]!(v))) return "That setting could not be saved."
+    this.put("state", { ...this.get("state", {}), ...Object.fromEntries(l) }); return ""
+  }
 
   /** One weight a day. Without a number, the day's entry is removed. */
   weight(d: unknown, value: unknown) {

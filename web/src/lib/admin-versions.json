@@ -1,5 +1,13 @@
 [
  {
+  "version": "1.2.1",
+  "date": "2026-12-26",
+  "title": "Exact numbers",
+  "new": [
+   "Somebody who never finished signing up is counted once in the statistics, also when a clean-up is repeated"
+  ]
+ },
+ {
   "version": "1.2.0",
   "date": "2026-12-26",
   "title": "Members invite members",

@@ -18,7 +18,7 @@ export type Kind = "water" | "caffeine" | "alcohol" | "nicotine"
 /** n is millilitres of water, milligrams of caffeine, grams of pure alcohol, or how many times nicotine was used. what is the nicotine product. */
 export type Drink = { id: number; at: string; kind: Kind; n: number; what?: string }
 export type Weigh = { date: string; kg: number }
-/** one: only one of the three signals of the night is known. */
+/** one: only one of the signals of the night is known. */
 type Ready = { score: number | null; parts: { name: string; max: number; share: number | null; value: string }[]; ratio: number | null; head: string; why: string; one?: boolean }
 type Saved = { days: number; done: Record<string, 0 | 1>; sports: string[]; goals: Record<string, number>; plan: Plan | null; planPrev: Plan | null; draft: Plan | null; seen: number; goal: string; event: string; limit: number; around: string; theme: string; maxhr: number; height: number; weightGoal: { kg: number; from: number; d: string } | null; quiet: { k: string; d: string } | null; planAnswer: string | null; ready: { d: string; r: Ready } | null; todayOrder: string[]; todayHide: string[]; goalOrder: string[]; news: string }
 /** One small change to one week of the plan, suggested on a Sunday. change is null when the plan fits. */
@@ -193,18 +193,25 @@ function trained(ago: number): number | null {
 export const readyOn = (ago: number) => ready(ago, trained(ago)).score
 function ready(ago: number, ratio: number | null): Ready {
   const d = day(ago), hrv = avg(values("hrv", ago + 1, ago + 28)), rhr = avg(values("rhr", ago + 1, ago + 28))
-  const parts: { name: string; max: number; share: number | null; value: string }[] = [
-    { name: "Sleep", max: 35, share: d.sleep == null ? null : clamp((d.sleep - 4) / 3.5, 0, 1), value: d.sleep ? hm(d.sleep) : "" },
-    { name: "HRV", max: 30, share: d.hrv == null || !hrv ? null : clamp(1 - ((hrv - d.hrv) / hrv) * 3, 0, 1), value: `${d.hrv} ms` },
-    { name: "Resting heart rate", max: 15, share: d.rhr == null || !rhr ? null : clamp(1 - (d.rhr - rhr) / 10, 0, 1), value: `${d.rhr} bpm` },
-    { name: "Recent training", max: 20, share: ratio == null ? null : clamp((1.8 - ratio) / 0.7, 0, 1), value: ratio == null ? "" : `${Math.round(ratio * 100)}% of usual` },
+  // Body energy already holds sleep, HRV, stress and activity. So it takes its points from the others instead of adding to them.
+  // Sleep, HRV and body energy each have more than 25 points: a very bad value of one of them alone is enough for "not today".
+  // Without body energy, because the tracker does not know it, the others count as before.
+  const energy = values("bmax", ago, ago + 28).length > 0, most = energy ? { sleep: 28, hrv: 26, rhr: 8, train: 12 } : { sleep: 35, hrv: 30, rhr: 15, train: 20 }
+  const night = [
+    { name: "Sleep", max: most.sleep, share: d.sleep == null ? null : clamp((d.sleep - 4) / 3.5, 0, 1), value: d.sleep ? hm(d.sleep) : "" },
+    { name: "HRV", max: most.hrv, share: d.hrv == null || !hrv ? null : clamp(1 - ((hrv - d.hrv) / hrv) * 3, 0, 1), value: `${d.hrv} ms` },
+    ...(energy ? [{ name: "Body energy", max: 26, share: d.bmax == null ? null : clamp((d.bmax - 25) / 60, 0, 1), value: `${d.bmax} at its highest` }] : []),
+    { name: "Resting heart rate", max: most.rhr, share: d.rhr == null || !rhr ? null : clamp(1 - (d.rhr - rhr) / 10, 0, 1), value: `${d.rhr} bpm` },
+  ]
+  const parts: Ready["parts"] = [...night,
+    { name: "Recent training", max: most.train, share: ratio == null ? null : clamp((1.8 - ratio) / 0.7, 0, 1), value: ratio == null ? "" : `${Math.round(ratio * 100)}% of usual` },
   ]
   const known = parts.filter((p) => p.share != null)
   // one bad signal is enough to hold somebody back, but one good signal is not enough to send them out for a hard session
-  const night = parts.slice(0, 3).filter((p) => p.share != null).length, sum = !night ? null : Math.round((known.reduce((s, p) => s + p.max * p.share!, 0) / known.reduce((s, p) => s + p.max, 0)) * 100), one = night === 1, score = one && sum! >= 75 ? null : sum
+  const n = night.filter((p) => p.share != null).length, sum = !n ? null : Math.round((known.reduce((s, p) => s + p.max * p.share!, 0) / known.reduce((s, p) => s + p.max, 0)) * 100), one = n === 1, score = one && sum! >= 75 ? null : sum
   const low = [...known].sort((a, b) => b.max * (1 - b.share!) - a.max * (1 - a.share!))[0]
   const head = score == null ? (one ? "One signal is not enough for a score" : "No sleep data for last night yet") : score >= 75 ? "Good day to push" : score >= 50 ? "Keep it easy today" : "Take a rest day"
-  const why = score == null && one ? `Your ${night && known[0].name === "HRV" ? "HRV" : known[0].name.toLowerCase()} looks good, but one signal alone cannot say that you are ready for hard training. ${d.hrv == null && d.rhr == null ? "A score also needs your HRV or resting heart rate from a tracker." : "The score starts when your usual values are known."}` : score == null ? personal ? "Sync your watch with its phone app. The numbers follow after the next update." : "It needs last night's sleep, HRV or resting heart rate. These arrive by themselves once your tracker is connected." : score >= 90 ? "All your signals are close to normal." : `${low.name} is holding you back most: ${low.value}.`
+  const why = score == null && one ? `Your ${known[0].name === "HRV" ? "HRV" : known[0].name.toLowerCase()} looks good, but one signal alone cannot say that you are ready for hard training. ${d.hrv == null && d.rhr == null ? "A score also needs your HRV or resting heart rate from a tracker." : "The score starts when your usual values are known."}` : score == null ? personal ? "Sync your watch with its phone app. The numbers follow after the next update." : "It needs last night's sleep, HRV or resting heart rate. These arrive by themselves once your tracker is connected." : score >= 90 ? "All your signals are close to normal." : `${low.name} is holding you back most: ${low.value}.`
   return { score, parts, ratio, head, why, one }
 }
 
@@ -270,7 +277,7 @@ export function starter(): Session[] {
 export const planWeek = (w: number) => (state.plan ? Math.round((monday(w).getTime() - parseDay(state.plan.start).getTime()) / 6048e5) : 0)
 export type PlanDay = { i: number; date: Date; session: Session | null; original: Session | null; eased: string; done: boolean; act: Act | null }
 export function week(w = 0): PlanDay[] {
-  const p = state.plan, list = p ? (p.weeks[planWeek(w)]?.sessions ?? []) : starter(), score = (personal || state.ready?.d === key(TODAY) ? readiness().score : null) ?? 100, from = daysAgo(monday(w))
+  const p = state.plan, since = who()?.since ?? "", list = p ? (p.weeks[planWeek(w)]?.sessions ?? []) : starter().filter((x) => key(addDays(monday(w), x.day)) >= since), score = (personal || state.ready?.d === key(TODAY) ? readiness().score : null) ?? 100, from = daysAgo(monday(w))
   const did = state.acts.map((a) => ({ id: a.id, day: from - daysAgo(a.date), sport: a.sport, min: a.min })).filter((a) => a.day >= 0 && a.day < 7)
   const hits = matchWeek(list.filter((s) => state.done[key(addDays(monday(w), s.day))] == null), did, from)
   return Array.from({ length: 7 }, (_, i) => {

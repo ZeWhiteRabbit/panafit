@@ -89,7 +89,7 @@ function Create() {
   return (
     <Step icon={UserRoundPlus} n={1} back="welcome" title="Create your account" sub="Your email is your login, so please type it twice." onSubmit={next} foot={<><Button type="submit" disabled={s.busy}>Continue</Button><Button asChild variant="ghost"><a href="#login">I already have an account</a></Button></>}>
       <Card><Field label="Email"><Input id="email" autoComplete="email" {...box} {...on("email")} /></Field><Field label="Email again"><Input id="again" autoComplete="off" {...box} {...on("again")} aria-invalid={differ} /></Field>
-        <p role="status" className="flex items-center gap-1.5 text-[15px] font-semibold text-good-foreground empty:hidden">{v.again.trim() && !differ ? <><Check aria-hidden className="size-5" />Both are the same</> : null}</p></Card>
+        <p role="status" className="flex items-center gap-1.5 text-[15px] font-semibold text-good-foreground empty:hidden">{v.again.trim() && !differ && /^\S+@\S+\.\S{2,}$/.test(v.email.trim()) ? <><Check aria-hidden className="size-5" />Both are the same</> : null}</p></Card>
       <Card><Field label="Invite code"><Input id="invite" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={12} placeholder="XXXX-XXXX" className="text-lg font-semibold tracking-[2px] uppercase placeholder:font-normal" {...on("invite")} /></Field></Card>
       <Err>{s.err}</Err>
       {demo && <Quiet className="px-1.5">This is a preview: use any address, and any 8 letters or numbers as the invite code. Nothing leaves this browser.</Quiet>}

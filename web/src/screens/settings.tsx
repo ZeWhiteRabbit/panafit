@@ -12,6 +12,7 @@ import { Field, Input, NativeSelect } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/drawer"
 import { APP, call, demo, say, setMe, useMe } from "@/lib/account"
 import { goalKeys, load, save, useStore } from "@/lib/store"
+import { HELP } from "@/lib/links"
 import { SOURCE, VERSION, VERSIONS, readNews, unread } from "@/lib/news"
 import { longDate, parseDay } from "@/lib/utils"
 import { HeightField } from "./weight"
@@ -56,7 +57,7 @@ export function Profile() {
       </Group>}
       <Err>{s.err}</Err>
       <Button variant="secondary" onClick={() => s.send(async () => { await call("/api/auth/out", { all: false }); setMe(null) })}>Sign out</Button>
-      <Quiet className="px-1.5 text-center">Questions? <a href="mailto:panafit@panalabs.xyz" className="font-semibold text-link">panafit@panalabs.xyz</a></Quiet>
+      <Quiet className="px-1.5 text-center">Questions? <a href={`mailto:${HELP}`} className="font-semibold text-link">{HELP}</a></Quiet>
       <Quiet className="px-1.5 text-center">Free, open source and without profit. <a href={SOURCE} target="_blank" rel="noreferrer" className="font-semibold text-link">See the source code</a></Quiet>
       <Sheet open={open} onClose={() => setOpen(false)} title="Your details">{open && <Details close={() => setOpen(false)} />}</Sheet>
     </Page>

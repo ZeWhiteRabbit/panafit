@@ -65,7 +65,8 @@ try:
         for d in x:t.append(t[-1]+d)
         sql('update person set created=?,profile_at=?,health_at=?,goal_at=?,plan_at=?,done_at=? where username=?',*t,u)
     sql("update person set created=? where email='leo@example.com'",now-86400*8);o=S()['onboarding'];T('time in the middle',o['steps'][1]['time']==900 or o['steps'][1]['time']>0,o['steps']);print('times',[x['time'] for x in o['steps']],'all',o['time'])
-    B.restart();B.door(tick=1);o=S()['onboarding'];T('an unfinished account is gone, but still counted',view()['places'][0]==7 and o['steps'][0]['n']==7 and o['steps'][1]['n']==6,(view()['places'],o['steps']));T('7 days',S(7)['onboarding']['steps'][0]['n']==2,S(7)['onboarding']['steps'])
+    B.restart()
+    import threading;l=[threading.Thread(target=lambda:B.door(tick=1)) for _ in range(3)];[x.start() for x in l];[x.join() for x in l];o=S()['onboarding'];T('an unfinished account is gone, but still counted',view()['places'][0]==7 and o['steps'][0]['n']==7 and o['steps'][1]['n']==6,(view()['places'],o['steps']));T('7 days',S(7)['onboarding']['steps'][0]['n']==2,S(7)['onboarding']['steps'])
     c_=req('/api/admin/stats.csv',ck=alex,raw=True)[1].decode();T('in the file','finished setup' in c_ and 'swimmers: joined' in c_ and 'dana' not in c_,c_)
     # forgotten password
     A=lambda e,ip='9.9.9.9':req('/api/auth/ask',{'email':e},ip=ip);T('same answer for everybody',A('dana@example.com')==A('nobody@example.com')==(200,{'mail':False}));m={x['username']:x for x in view()['members']};T('the owner sees it',m['dana_x']['asked'] and not m['tom_x']['asked']);r=do('resetcode',id=m['dana_x']['id']);T('reset made',r[0]==200 and r[1]['reset'] and not [x for x in r[1]['members'] if x['asked']])

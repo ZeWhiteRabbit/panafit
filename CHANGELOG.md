@@ -2,6 +2,16 @@
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
+## 0.20.0 · 2026-12-26
+**Readiness knows your energy**
+
+- Training readiness now counts your body energy, if your tracker knows it. It gives up to 26 of the 100 points, as many as HRV. The other signals give a little less, because body energy already holds part of them
+- Without body energy, readiness is worked out as before
+- The starter plan no longer shows sessions from before you joined
+- A mistyped email address no longer gets a tick when you create an account
+- A weight on a day that is still to come gets a clear message
+- Questions about the app now go to panafit-support@panalabs.xyz
+
 ## 0.19.0 · 2026-12-26
 **Bring a friend**
 
