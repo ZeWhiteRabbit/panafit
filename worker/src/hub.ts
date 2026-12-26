@@ -1,12 +1,14 @@
 import { DurableObject } from "cloudflare:workers"
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto"
 import { ADMIN, ADMINS, APP, DAY, Db, POLICY, Refuse, VERSION, VERSIONS, inside, now, upgrade, wall, type Env } from "./env"
+import { tooCommon } from "./common"
 import { SYSTEM, anonymous, stream, type Said } from "./ai"
 import type { Restore, Marks } from "./keeper"
-import { deliver, pinMail, resetMail, why } from "./mail"
+import { deliver, idleMail, pinMail, resetMail, why } from "./mail"
 import { MEMBER_STEP, type Helper } from "./member"
 import { day as num, iso, isNum, one as words, weekday } from "./num"
 import { Trouble, garmin } from "./trackers"
+import { fresh32, link32, steps32 } from "./two"
 import { AI, PRICES, SCREENS, Usage, table } from "./usage"
 import { zip } from "./zip"
 
@@ -30,36 +32,45 @@ const STEPS = [[
 ], [
   "ALTER TABLE release ADD COLUMN admin TEXT",                       // the administration page has its own number since 1.0.0
   "ALTER TABLE person ADD COLUMN watch TEXT", "ALTER TABLE person ADD COLUMN watch_bad INTEGER",      // the connected service, and whether it refuses the access. The access itself is with the health data, encrypted
+], [
+  // the second step of the login: the shared secret (encrypted), one that is not confirmed yet, the last code used, and the digests of the recovery codes
+  "ALTER TABLE person ADD COLUMN two TEXT", "ALTER TABLE person ADD COLUMN two_new TEXT", "ALTER TABLE person ADD COLUMN two_last INTEGER", "ALTER TABLE person ADD COLUMN two_codes TEXT",
+  "ALTER TABLE person ADD COLUMN idle_at INTEGER",                   // when somebody was told that an unused account will be deleted
 ]]
-type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
+type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
 type O = Record<string, any>
 type Job = { at: number; done: boolean; person: string; text?: string; error?: string; truncated?: boolean; chat?: number }
 type Ask = { req: Request; path: string; ip: string; q: URLSearchParams; j: O; who?: string }
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"                   // without the ones people mix up
-const COMMON = ["password", "passwort", "qwertyuiop", "1234567890", "0123456789", "iloveyou", "letmein", "panafit", "football", "sunshine"]
+const EASY = ["password", "passwort", "qwertyuiop", "1234567890", "0123456789", "iloveyou", "letmein", "panafit", "panalabs", "football", "sunshine"]
 const RESERVED = ["admin", "administrator", "owner", "support", "help", "coach", "panafit", "panalabs", "anthropic", "claude", "system", "root", "moderator", "security", "null", "undefined"]
 const FULL = "The beta is full at the moment. Ask the person who gave you the code."
 const ALWAYS = 4102444800                                            // a code works until the owner disables it: 1 January 2100
 const OPEN = 3600                                                    // the administration page locks itself after an hour without use
-const KEEP_LOG = 14, BACK = 30                                       // days
+const KEEP_LOG = 14, BACK = 30, IDLE = 730, WARN = 30              // days. An account that nobody used for two years is deleted, a month after a warning
 const LINES = ["haiku", "sonnet", "opus", "fable"]                   // models, from light to strong
 
 const cleanEmail = (x: unknown) => { const e = String(x ?? "").trim().toLowerCase(); if (e.length > 200 || !/^[^\s@<>"',;:()\\]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) throw new Refuse(400, "That does not look like an email address."); return e }
 const cleanCode = (x: unknown) => { const c = String(x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); return c.slice(0, 4) + "-" + c.slice(4) }
 const newCode = () => cleanCode(Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join(""))
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
-function scramble(password: string, salt = randomBytes(16).toString("hex")) { return salt + "$" + scryptSync(password, Buffer.from(salt, "hex"), 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 2 ** 20 }).toString("hex") }
-const NOBODY = "0".repeat(32) + "$" + "0".repeat(64)
+const mix = (password: string, salt: string, p: number) => scryptSync(password, Buffer.from(salt, "hex"), 32, { N: 2 ** 15, r: 8, p, maxmem: 64 * 2 ** 20 }).toString("hex")
+/** scrypt as strong as OWASP asks: N 2^15, r 8, p 3. Stored as 3$salt$hash. Passwords from before 0.18.0 have no number in front (p 1) and are stored anew at the next login. */
+function scramble(password: string, salt = randomBytes(16).toString("hex")) { return `3$${salt}$${mix(password, salt, 3)}` }
+const NOBODY = `3$${"0".repeat(32)}$${"0".repeat(64)}`, old = (stored: string) => !stored.startsWith("3$")
 /** Takes equally long for an unknown address, so the time does not reveal who has an account. */
-function right(password: unknown, stored?: string | null) { const p = typeof password === "string" && password.length <= 200 ? password : "", s = stored || NOBODY; return same(scramble(p, s.split("$")[0]), s) && !!stored }
+function right(password: unknown, stored?: string | null) { const p = typeof password === "string" && password.length <= 200 ? password : "", s = stored || NOBODY
+  if (old(s)) { const [salt, hash] = s.split("$") as [string, string]; mix(p, salt, 2); return same(mix(p, salt, 1), hash) }      // the extra round makes it take as long as the others
+  return same(scramble(p, s.split("$")[1]), s) && !!stored
+}
 function goodPassword(x: unknown, email: string) {
   if (typeof x !== "string" || x.length < 10 || x.length > 200) throw new Refuse(400, "Use at least 10 characters for your password.")
   const low = x.toLowerCase()
-  if (low === email || new Set(low).size < 4 || COMMON.includes(low) || COMMON.includes(low.replace(/[^a-z]+$|^[^a-z]+/g, ""))) throw new Refuse(400, "That password is too easy to guess. Try a few random words.")
+  if (low === email || new Set(low).size < 4 || tooCommon(low) || EASY.includes(low) || EASY.includes(low.replace(/[^a-z]+$|^[^a-z]+/g, ""))) throw new Refuse(400, "That password is too easy to guess. Try a few random words.")
   return x
 }
-const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Strict-Transport-Security": "max-age=31536000", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" }
+const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "Strict-Transport-Security": "max-age=31536000; includeSubDomains", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" }
 const send = (code: number, body: unknown, more: Record<string, string> = {}) => new Response(body instanceof Uint8Array || typeof body === "string" ? body : JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json", ...HEADERS, ...more } })
 const OK = { ok: true }
 
@@ -120,7 +131,7 @@ export class Hub extends DurableObject<Env> {
   /** Limits on passwords and codes are kept in the database, so they also hold when Cloudflare moves or restarts this object. */
   private limit(k: string, n: number, seconds: number, msg = "Too many tries. Wait a little and try again.") {
     const t = now()
-    if (/^(login|reset|invite|admin|password|ask|key|owner|restore|pin)/.test(k)) {
+    if (/^(two|login|reset|invite|admin|password|ask|key|owner|restore|pin)/.test(k)) {
       const h = this.digest("hit " + k)
       if (this.db.one("SELECT COUNT(*) c FROM hit WHERE k=? AND at>?", h, t - seconds).c >= n) throw new Refuse(429, msg)
       this.db.run("INSERT INTO hit(k,at) VALUES(?,?)", h, t)
@@ -177,7 +188,7 @@ export class Hub extends DurableObject<Env> {
   private join(a: Ask) {
     const { email, code, mine } = this.mayJoin(a), checked = this.mailing() && !mine      // the owner's code comes from Cloudflare, and must work even when emails do not
     if (checked) this.checkPin(email, a.j.pin)
-    if (a.j.policy !== true) throw new Refuse(400, "Confirm that you have read the privacy policy.")
+    if (a.j.policy !== true) throw new Refuse(400, "Confirm the terms of use and the privacy policy.")
     const password = scramble(goodPassword(a.j.password, email)), t = now(), pid = randomBytes(16).toString("hex")
     if (mine) this.keep("owner_code", this.digest(code)); else this.db.run("UPDATE invite_code SET used=used+1 WHERE code=?", code)
     this.db.run("INSERT INTO person(id,email,created,seen,password,policy,policy_at,invite,email_at) VALUES(?,?,?,?,?,?,?,?,?)", pid, email, t, t, password, POLICY, t, mine ? null : code, checked ? t : null)
@@ -191,6 +202,8 @@ export class Hub extends DurableObject<Env> {
     const p = this.db.one<Person>("SELECT * FROM person WHERE email=?", email)
     if (!right(a.j.password, p?.password)) { this.write("INFO", "login refused", { member: p ? this.tag(p.id) : "unknown" }); throw new Refuse(400, "That email or password is not right.") }
     if (p!.paused_at) throw new Refuse(400, "This account is paused. Ask the person who invited you.")
+    if (old(p!.password)) this.db.run("UPDATE person SET password=? WHERE id=?", scramble(a.j.password), p!.id)
+    if (p!.two && !this.second(p!, a.j.code2)) return send(200, { code2: true })
     this.db.run("DELETE FROM ask WHERE person=?", p!.id)              // remembered it after all
     return this.signIn(p!.id, a.j.remember)
   }
@@ -217,18 +230,50 @@ export class Hub extends DurableObject<Env> {
       if (!r || r.expires < now() || r.tries >= 5) throw wrong
       this.db.run("UPDATE reset SET tries=tries+1 WHERE email=?", email)
       if (!same(r.hash, this.digest(email + code)) || !p) throw wrong
+      if (p.two) { goodPassword(a.j.password, email); if (!this.second(p, a.j.code2)) { this.db.run("UPDATE reset SET tries=tries-1 WHERE email=?", email); return send(200, { code2: true }) } }      // a link by email alone does not get past the second step
     } else this.limit("owner", 60, 3600)
     const password = scramble(goodPassword(a.j.password, email))
-    if (mine) this.keep("owner_code", this.digest(code))
+    if (mine) { this.keep("owner_code", this.digest(code)); this.twoOff(p!.id) }      // whoever can set this code in Cloudflare has already passed the second step there
     this.db.run("DELETE FROM reset WHERE email=?", email); this.db.run("UPDATE person SET password=? WHERE id=?", password, p!.id)
     this.db.run("DELETE FROM session WHERE person=?", p!.id); this.db.run("DELETE FROM ask WHERE person=?", p!.id)
     return this.signIn(p!.id, a.j.remember)
+  }
+  // ---------------------------------------------------------------- the second step of the login
+  /** A code from an app like Google Authenticator, or one of the recovery codes. Each works once. Nothing typed yet: false, so the page asks for it. */
+  private second(p: Person, typed: unknown): boolean {
+    const t = String(typed ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""), wrong = new Refuse(400, "That code is not right. Use the newest one from your app, or a recovery code.")
+    if (!t) return false
+    this.limit("two:" + p.id, 8, 900)
+    if (/^\d{6}$/.test(t)) {
+      const n = steps32(this.unseal("two " + p.id, p.two!), t, now())
+      if (!n || n <= (p.two_last ?? 0)) throw wrong
+      this.db.run("UPDATE person SET two_last=? WHERE id=?", n, p.id); return true
+    }
+    const l: string[] = JSON.parse(p.two_codes ?? "[]"), h = this.digest(p.id + cleanCode(t)), left = l.filter((x) => !same(x, h))
+    if (left.length === l.length) throw wrong
+    this.db.run("UPDATE person SET two_codes=? WHERE id=?", JSON.stringify(left), p.id); return true
+  }
+  private twoOff(id: string) { this.db.run("UPDATE person SET two=NULL,two_new=NULL,two_last=NULL,two_codes=NULL WHERE id=?", id) }
+  /** Switching it on: the password, then a first code from the app. Switching it off: the password. */
+  private two(p: Person, j: O, token: string): O {
+    this.limit("two:" + p.id, 12, 900)
+    if (j.code !== undefined) {
+      const n = p.two_new ? steps32(this.unseal("two " + p.id, p.two_new), String(j.code).replace(/\D/g, ""), now()) : 0
+      if (!n) throw new Refuse(400, "That code is not right. Use the newest one from your app, and check that the clock of your phone is set automatically.")
+      const codes = Array.from({ length: 8 }, newCode)
+      this.db.run("UPDATE person SET two=two_new,two_new=NULL,two_last=?,two_codes=? WHERE id=?", n, JSON.stringify(codes.map((c) => this.digest(p.id + c))), p.id)
+      this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, token); return { codes }
+    }
+    if (!right(j.password, p.password)) throw new Refuse(400, "That password is not right.")
+    if (j.off === true) { this.twoOff(p.id); return {} }
+    const s = fresh32(); this.db.run("UPDATE person SET two_new=? WHERE id=?", this.seal("two " + p.id, s), p.id)
+    return { secret: s, link: link32(s, p.email) }
   }
   private age(dob: string) { const t = this.today(); return Number(t.slice(0, 4)) - Number(dob.slice(0, 4)) - (t.slice(5) < dob.slice(5) ? 1 : 0) }
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
     return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: !!this.aiKey(), step: this.step(p),
-      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
+      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
   }
   private nameProblem(u: string, pid: string) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return "Use 3 to 20 letters, numbers or underscores."
@@ -403,6 +448,11 @@ export class Hub extends DurableObject<Env> {
     db.run("DELETE FROM ai WHERE day<?", iso(num(today) - 90)); db.run("DELETE FROM log WHERE at<?", t - 365 * DAY); db.run("DELETE FROM journal WHERE at<?", t - KEEP_LOG * DAY); db.run("DELETE FROM journal WHERE id<(SELECT MAX(id)-50000 FROM journal)")
     this.use.flush(); this.use.tidy()
     for (const r of db.rows("SELECT id,created FROM person WHERE profile_at IS NULL AND created<? AND email<>?", t - 7 * DAY, this.owner)) { this.use.left(r.created); await this.remove(r.id) }      // never finished signing up
+    if (this.mailing()) for (const r of db.rows("SELECT id,email,email_at,idle_at FROM person WHERE seen<? AND email<>?", t - (IDLE - WARN) * DAY, this.owner)) {      // only while emails are on, so nobody loses an account without a warning
+      if (!r.email_at) continue
+      if (!r.idle_at) { if (!(await this.mail(r.email, idleMail(this.env.BASE_URL, WARN)))) { db.run("UPDATE person SET idle_at=? WHERE id=?", t, r.id); this.write("INFO", "told about an unused account", { member: this.tag(r.id) }) } }
+      else if (r.idle_at < t - WARN * DAY) { this.note("Deleted an account that nobody used for two years"); await this.remove(r.id) }
+    }
     const w = wall(this.env.TZ), due = this.due(`${w.date}T${w.time}`)
     for (const r of db.rows("SELECT id FROM person WHERE health_at IS NOT NULL AND (sunday IS NULL OR sunday<?)", due)) await this.insights(r.id, false)
     if (this.setting("sized") !== today) {                          // once a day: how much is stored
@@ -455,7 +505,7 @@ export class Hub extends DurableObject<Env> {
     const marks: Marks | null = JSON.parse(await this.keeper().get("marks"))
     return {
       now: t, url: this.env.BASE_URL, places: [people.length, this.places],
-      members: people.map((p) => { const mine = p.email === this.owner; return { id: p.id, email: p.email, name: p.name, username: p.username, joined: p.created, seen: p.seen, step: this.step(p), tag: this.tag(p.id), paused: !!p.paused_at, owner: mine, ai: month.get(p.id)?.n ?? 0, here: here.get(p.id)?.n ?? 0, asked: asked.get(p.id)?.at ?? null, code: mine ? "" : p.invite ?? "", alias: mine ? "" : alias.get(p.invite) ?? "", policy: p.policy === POLICY, email_ok: !!p.email_at } }),
+      members: people.map((p) => { const mine = p.email === this.owner; return { id: p.id, email: p.email, name: p.name, username: p.username, joined: p.created, seen: p.seen, step: this.step(p), tag: this.tag(p.id), paused: !!p.paused_at, owner: mine, two: !!p.two, ai: month.get(p.id)?.n ?? 0, here: here.get(p.id)?.n ?? 0, asked: asked.get(p.id)?.at ?? null, code: mine ? "" : p.invite ?? "", alias: mine ? "" : alias.get(p.invite) ?? "", policy: p.policy === POLICY, email_ok: !!p.email_at } }),
       codes: codes.map((c) => ({ code: c.code, alias: c.label ?? "", used: c.used, on: c.expires > t, made: c.created })),
       settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
@@ -517,10 +567,11 @@ export class Hub extends DurableObject<Env> {
         try { await this.restore(undo ? { undo } : { at: j.at }) } catch (e) { this.oops(e, "restore"); throw new Refuse(400, "Cloudflare could not find the data of that moment. Nothing was changed. Choose a later moment.") }
         return { restarting: true }
       }
-      case "resetcode": case "signout": case "pause": case "resume": case "delete": {
+      case "resetcode": case "signout": case "two_off": case "pause": case "resume": case "delete": {
         const p = this.person(String(j.id))
         if (!p) throw new Refuse(400, "That account does not exist any more.")
         if (j.do === "resetcode") { const code = this.resetCode(p.email); db.run("DELETE FROM ask WHERE person=?", p.id); this.note("Made a password reset for", p.id); return { reset: code } }
+        if (j.do === "two_off") { this.twoOff(p.id); this.note("Switched off the second login step of", p.id); return {} }
         if (j.do === "signout") { db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, token); this.note("Signed out all devices of", p.id); return {} }
         if (p.email === this.owner) throw new Refuse(400, "This is your own account. You can delete it in the app.")
         if (j.do === "delete") { if (!this.confirmed(j, p)) throw new Refuse(400, "That does not match."); await this.remove(p.id); this.note("Deleted a member and their data"); return {} }
@@ -550,7 +601,7 @@ export class Hub extends DurableObject<Env> {
     if (!p) throw new Refuse(401, "Sign in again.")
     a.who = this.tag(p.id)
     if (health && !p.health_at) throw new Refuse(403, "Finish setting up your account first.")
-    if ((p.seen ?? 0) < now() - 3600 || wall(this.env.TZ, (p.seen ?? 0) * 1000).date !== this.today()) { this.db.run("UPDATE person SET seen=? WHERE id=?", now(), p.id); this.use.visit(p.id, p.email === this.owner) }
+    if ((p.seen ?? 0) < now() - 3600 || wall(this.env.TZ, (p.seen ?? 0) * 1000).date !== this.today()) { this.db.run("UPDATE person SET seen=?,idle_at=NULL WHERE id=?", now(), p.id); this.use.visit(p.id, p.email === this.owner) }
     return p
   }
   private boss(a: Ask) { const p = this.who(a); if (!this.owner || p.email !== this.owner) throw new Refuse(404, "Not found"); return p }
@@ -581,7 +632,7 @@ export class Hub extends DurableObject<Env> {
         return send(200, { ...(await this.member(this.who(a, true).id).fresh()), notice: this.setting("notice") || "", version: VERSION })      // a tiny question the open app asks every 5 minutes
       case "/api/export": {
         const p = this.who(a), health = p.health_at ? JSON.parse(await this.member(p.id).export()) : { days: [], workouts: [], weights: [], drinks: [], insights: [], coachChat: [], settings: {} }
-        return send(200, JSON.stringify({ app: APP, exported: new Date().toISOString(), account: { email: p.email, name: p.name, dob: p.dob, username: p.username, created: p.created, emailConfirmed: p.email_at, consentHealth: p.health_at, consentAi: !!p.ai, consentAiChanged: p.ai_at, consentAiWeight: !!p.ai_weight, consentAiWeightChanged: p.ai_weight_at, consentAiPatterns: !!p.ai_patterns, consentAiPatternsChanged: p.ai_patterns_at, privacyPolicy: p.policy, privacyPolicyConfirmed: p.policy_at, inviteCode: p.invite, daysUsed: this.db.rows("SELECT day FROM active WHERE person=? ORDER BY day", p.id).map((r) => r.day) }, ...health }, null, 1), file("panafit-data.json"))
+        return send(200, JSON.stringify({ app: APP, exported: new Date().toISOString(), account: { email: p.email, name: p.name, dob: p.dob, username: p.username, created: p.created, emailConfirmed: p.email_at, twoStepLogin: !!p.two, consentHealth: p.health_at, consentAi: !!p.ai, consentAiChanged: p.ai_at, consentAiWeight: !!p.ai_weight, consentAiWeightChanged: p.ai_weight_at, consentAiPatterns: !!p.ai_patterns, consentAiPatternsChanged: p.ai_patterns_at, privacyPolicy: p.policy, privacyPolicyConfirmed: p.policy_at, inviteCode: p.invite, daysUsed: this.db.rows("SELECT day FROM active WHERE person=? ORDER BY day", p.id).map((r) => r.day) }, ...health }, null, 1), file("panafit-data.json"))
       }
       case "/api/admin": this.admin(a); return send(200, await this.view())
       case "/api/admin/models": this.admin(a); return send(200, { models: await this.models() })
@@ -640,6 +691,7 @@ export class Hub extends DurableObject<Env> {
         if (!right(j.old, p.password)) throw new Refuse(400, "Your current password is not right.")
         this.db.run("UPDATE person SET password=? WHERE id=?", scramble(goodPassword(j.new, p.email)), p.id); this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, this.token(req))
         return send(200, OK)
+      case "/api/two": { const r = this.two(p, j, this.token(req)); return send(200, { ...r, me: this.me(this.person(p.id)!) }) }
       case "/api/email":                                              // members from before emails were on, and the owner
         if (!this.mailing() || p.email_at) break
         if (j.pin === undefined) { await this.sendPin(a, p.email); return send(200, OK) }

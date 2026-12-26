@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 /** 1 = Alex's private edition, 2 = PanaFit with accounts, 0 = the preview: PanaFit with pretend accounts and sample data. */
 const ED = window.FIT_SERVER ?? 0
 export const personal = ED === 1, demo = ED === 0, APP = "PanaFit"
-export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; mail?: boolean; notice?: string; version?: string }
+export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string }
 /** Whether this person can connect a tracker today. Members follow as soon as the services allow it. */
 export const canConnect = () => !!me?.owner
 /** An error whose text can be shown as it is. */
@@ -43,7 +43,7 @@ async function pretend(path: string, b: any = {}): Promise<any> {
   if (p === "/api/auth/check" || p === "/api/auth/join") {
     mailOk(b.email); if (String(b.invite).replace(/\W/g, "").length !== 8) throw new Say("That invite code is not valid. Check it, or ask the person who gave it to you.")
     if (p.endsWith("check")) return { pin: true }
-    passOk(b.password); if (!b.policy) throw new Say("Confirm that you have read the privacy policy.")
+    passOk(b.password); if (!b.policy) throw new Say("Confirm the terms of use and the privacy policy.")
     return keep({ email: b.email, name: null, username: null, dob: null, age: null, health: false, ai: false, aiWeight: false, aiReady: true, step: "about", watch: false, history: false, owner: true })
   }
   if (p === "/api/auth/login" || p === "/api/auth/reset") { mailOk(b.email); throw new Say("The preview keeps no accounts after you sign out. Choose Create account instead.") }
@@ -62,6 +62,11 @@ async function pretend(path: string, b: any = {}): Promise<any> {
   }
   if (p === "/api/consent") return b.health === false ? keep({ ...m, health: false, ai: false, aiWeight: false, aiPatterns: false, history: false, step: "consent" }) : keep({ ...m, health: true, ai: b.ai ?? m.ai, aiWeight: (b.ai ?? m.ai) && (b.aiWeight ?? m.aiWeight ?? false), aiPatterns: (b.ai ?? m.ai) && (b.aiPatterns ?? m.aiPatterns ?? false), step: m.step === "consent" ? "goal" : m.step })
   if (p === "/api/onboard") return keep({ ...m, step: b.step === "goal" ? (m.step === "goal" ? "plan" : m.step) : b.step === "plan" ? (m.step === "plan" ? "watch" : m.step) : "ready" })
+  if (p === "/api/two") {
+    if (b.off) { keep({ ...m, two: false }); return {} }
+    if (b.code) { keep({ ...m, two: true, twoLeft: 8 }); return { codes: ["AB2C-D3EF", "GH4J-K5LM", "NP6Q-R7ST", "UV8W-X9YZ", "BC3D-E4FG", "HJ5K-L6MN", "PQ7R-S8TU", "VW9X-Y2ZA"] } }
+    return { secret: "PREVIEWONLYPREVIEWONLYPREVIEWONL", link: "#set-login" }
+  }
   if (p === "/api/tracker") {
     if (b.key != null && String(b.key).trim().length < 8) throw new Say("That does not look like a key. Copy it again from Garmin.")
     const on = b.off ? false : b.key != null || m.watch

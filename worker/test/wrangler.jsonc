@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
-  "assets": { "directory": "../public", "run_worker_first": ["/api/*", "/health", "/__test"] },
+  "assets": { "binding": "ASSETS", "directory": "../public", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/health", "/__test"] },
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "MEMBER", "class_name": "Member" }, { "name": "KEEPER", "class_name": "Keeper" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Member", "Keeper"] }],
   "send_email": [{ "name": "EMAIL" }],

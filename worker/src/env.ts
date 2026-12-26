@@ -9,6 +9,7 @@ export interface Env {
   HUB: DurableObjectNamespace<Hub>
   MEMBER: DurableObjectNamespace<Member>
   KEEPER: DurableObjectNamespace<Keeper>
+  ASSETS: Fetcher
   BASE_URL: string
   TZ: string
   MAX_PEOPLE: string
@@ -35,8 +36,8 @@ export interface Env {
 export type Version = { version: string; date: string; title: string; new: string[]; owner?: string[] }
 export const VERSIONS = versions as Version[], VERSION = VERSIONS[0]!.version, ADMINS = admins as Version[], ADMIN = ADMINS[0]!.version
 export const APP = "PanaFit", DAY = 86400
-/** Change this when the privacy policy changes: everybody is then asked to confirm it again. */
-export const POLICY = "2026-12-26.2"
+/** Change this when the privacy policy or the terms of use change: everybody is then asked to confirm it again. */
+export const POLICY = "2026-12-26.3"
 
 /** The same namespace, bound to the EU. */
 export const inside = <T extends Rpc.DurableObjectBranded | undefined>(ns: DurableObjectNamespace<T>, env: Env) => (env.JURISDICTION ? ns.jurisdiction(env.JURISDICTION as DurableObjectJurisdiction) : ns)

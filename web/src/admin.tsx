@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowDown, ArrowUp, ChartColumn, Check, ChevronRight, CircleAlert, Copy, Download, House, KeyRound, Lock, LogOut, PauseCircle, Pencil, PlayCircle, ScrollText, Search, Server, Sparkles, Ticket, Trash2, Users, type LucideIcon } from "lucide-react"
+import { Activity, ArrowDown, ArrowUp, ChartColumn, Check, ChevronRight, CircleAlert, Copy, Download, House, KeyRound, Lock, LogOut, PauseCircle, Pencil, PlayCircle, ScrollText, Search, Server, ShieldOff, Sparkles, Ticket, Trash2, Users, type LucideIcon } from "lucide-react"
 import "./index.css"
 import { Card, H2, Quiet } from "@/components/kit"
 import { Switch } from "@/components/arrange"
@@ -14,7 +14,7 @@ import { StatsPage } from "./stats"
 import admins from "@/lib/admin-versions.json"
 
 /** The owner's page. It is a separate app: members never load it, and it never receives health data. */
-export type Member = { id: string; email: string; name: string | null; username: string | null; joined: number; seen: number | null; step: string; paused: boolean; owner: boolean; ai: number; policy: boolean; email_ok: boolean; tag: string; here: number; asked: number | null; code: string; alias: string }
+export type Member = { id: string; email: string; name: string | null; username: string | null; joined: number; seen: number | null; step: string; paused: boolean; owner: boolean; two?: boolean; ai: number; policy: boolean; email_ok: boolean; tag: string; here: number; asked: number | null; code: string; alias: string }
 export type Code = { code: string; alias: string; used: number; on: boolean; made: number }
 type Price = [number, number] | null
 export type Model = { id: string; name: string; line: string; price: Price }
@@ -63,9 +63,12 @@ function attention(v: View) {
   if (v.system.errors.length) out.push([`${v.system.errors.length} ${v.system.errors.length === 1 ? "error" : "errors"} in the last 7 days`, `Latest: ${v.system.errors[0].what}`, "system"])
   const asked = v.members.filter((m) => m.asked)
   if (asked.length) out.unshift([asked.length === 1 ? `${nameOf(asked[0])} asks for a new password` : `${asked.length} members ask for a new password`, "Be sure it is really them, then send them a reset link.", "members"])
+  const idle = v.members.filter((m) => !m.owner && m.seen && v.now - m.seen > 730 * 86400).length
+  if (idle) out.push([`${idle} ${idle === 1 ? "account was" : "accounts were"} not used for two years`, "The privacy policy promises to delete them. With emails on, that happens by itself after a warning.", "members"])
   if (v.places[0] >= v.places[1]) out.push(["All accounts are taken", `PanaFit has room for ${v.places[1]}. New people wait until somebody leaves.`, "members"])
+  if (!v.members.find((m) => m.owner)?.two) out.push(["Your login has no second step", "Whoever knows your password can open this page. Switch it on in the app: Settings, Password and devices.", "members"])
   if (!v.ai.key) out.push(["The AI coach has no key", "Connect your Anthropic key.", "ai"])
-  if (wait) out.push([`${wait} ${wait === 1 ? "member has" : "members have"} not confirmed the new privacy policy`, "The app asks them the next time they open it.", "members"])
+  if (wait) out.push([`${wait} ${wait === 1 ? "member has" : "members have"} not confirmed the new terms and privacy policy`, "The app asks them the next time they open it.", "members"])
   if (v.settings.mail && v.mail.bad) out.push(["The last email was not sent", v.mail.bad.why, "overview"])
   if (v.settings.join_off) out.push(["New accounts are closed", "Codes do not work until you open them again.", "overview"])
   if (v.settings.ai_off) out.push(["AI is off for everybody", "The coach, plans and Sunday insights wait.", "ai"])
@@ -126,12 +129,13 @@ function One({ m, close }: { m: Member; close: () => void }) {
   const Do = ({ icon: I, children, ...p }: React.ComponentProps<"button"> & { icon: LucideIcon }) => <button type="button" disabled={busy} className="flex min-h-13 items-center gap-3 rounded-2xl bg-card px-4 text-left font-semibold disabled:opacity-60" {...p}><I aria-hidden className="size-5 shrink-0 text-link" />{children}</button>
   return (
     <div className="grid gap-3.5">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]">{([["Email", m.email], ["Username", m.username ? "@" + m.username : "Not chosen yet"], ["Joined", date(m.joined)], ["Last here", when(m.seen, v.now)], ...(m.owner ? [] : [["Used PanaFit", `${m.here} of the last 30 days`] as const]), ["Setup", STEP[m.step]], ["Code in the debug log", m.tag], ["AI answers", `${m.ai} in 30 days`], ...(m.code ? [["Invite code", m.alias ? `${m.alias} (${m.code})` : m.code] as const] : [])] as const).map(([a, b]) => <React.Fragment key={a}><dt className="text-muted-foreground">{a}</dt><dd className="text-right font-semibold wrap-anywhere">{b}</dd></React.Fragment>)}</dl>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]">{([["Email", m.email], ["Username", m.username ? "@" + m.username : "Not chosen yet"], ["Joined", date(m.joined)], ["Last here", when(m.seen, v.now)], ...(m.owner ? [] : [["Used PanaFit", `${m.here} of the last 30 days`] as const]), ["Setup", STEP[m.step]], ["Second login step", m.two ? "On" : "Off"], ["Code in the debug log", m.tag], ["AI answers", `${m.ai} in 30 days`], ...(m.code ? [["Invite code", m.alias ? `${m.alias} (${m.code})` : m.code] as const] : [])] as const).map(([a, b]) => <React.Fragment key={a}><dt className="text-muted-foreground">{a}</dt><dd className="text-right font-semibold wrap-anywhere">{b}</dd></React.Fragment>)}</dl>
       {m.asked && !code && <p className="rounded-2xl bg-alert px-4 py-3 text-[15px]">Asked for a new password {when(m.asked, v.now)}. Be sure it is really them, for example with a call.</p>}
       {code && <div role="status" className="grid gap-3 rounded-2xl bg-secondary p-4"><p className="font-semibold">Send this link to {m.name ?? m.email}</p><p className="text-[15px] wrap-anywhere">{`${v.url}/#reset-${code}`}</p><Button size="sm" className="justify-self-start" onClick={async () => { try { await navigator.clipboard.writeText(`${v.url}/#reset-${code}`); say("Link copied") } catch { say("Copying did not work here. Select the link instead") } }}><Copy aria-hidden className="size-4.5" />Copy the link</Button><Quiet>They type their email and choose a new password. It works once, for 24 hours. Nobody but them ever knows the password, and the old one works until then.</Quiet></div>}
       {!sure && <div className="grid gap-2">
         <Do icon={KeyRound} onClick={async () => { const r = await act({ do: "resetcode", id: m.id }); if (r?.reset) setCode(r.reset) }}>Reset password</Do>
         <Do icon={LogOut} onClick={() => act({ do: "signout", id: m.id }, m.owner ? "Your other devices are signed out" : "Signed out on all devices")}>{m.owner ? "Sign out my other devices" : "Sign out on all devices"}</Do>
+        {m.two && !m.owner && <Do icon={ShieldOff} onClick={() => act({ do: "two_off", id: m.id }, "The second login step is off. Be sure it was really them who asked")}>Switch off the second login step</Do>}
         {!m.owner && <Do icon={m.paused ? PlayCircle : PauseCircle} onClick={() => act({ do: m.paused ? "resume" : "pause", id: m.id }, m.paused ? "They can log in again" : "Paused. Their data stays")}>{m.paused ? "Open the account again" : "Pause the account"}</Do>}
         {!m.owner && <Do icon={Trash2} onClick={() => setSure(true)}>Delete the account</Do>}</div>}
       {sure && <form className="grid gap-3 rounded-2xl bg-alert p-4" onSubmit={async (e) => { e.preventDefault(); if (await act({ do: "delete", id: m.id, confirm: word }, "The account and its data are deleted")) close() }}><p className="text-[15px]">This deletes the account and all health data at once. It cannot be undone, and a restored backup does not bring them back.</p><Field label={`Type ${name} to confirm`}><Input id="sure" autoCapitalize="none" autoComplete="off" value={word} onChange={(e) => setWord(e.target.value)} /></Field><div className="grid grid-cols-2 gap-3"><Button type="submit" disabled={busy || !word.trim()} className="bg-(--heart) text-background">Delete</Button><Button variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></form>}

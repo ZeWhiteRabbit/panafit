@@ -105,24 +105,40 @@ function ConfirmEmail({ close }: { close: () => void }) {
   return <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); if (pin.length < 6) return s.setErr("Enter the 6 digits from the email."); s.send(async () => { await call("/api/email", { pin }); close() }) }}>{fields}<Button type="submit" disabled={s.busy}>Confirm</Button>{More}</form>
 }
 function LoginPage() {
-  const m = useMe(), [mail, setMail] = React.useState(false)
+  const m = useMe(), [mail, setMail] = React.useState(false), [two, setTwo] = React.useState(false)
   const s = useSend(), [open, setOpen] = React.useState(false)
   return (
     <Page title="Password and devices" back={up}>
       <Card><div><H2>Password</H2><Quiet className="mt-1">Changing it signs out your other devices.</Quiet></div><Button variant="secondary" onClick={() => setOpen(true)}>Change my password</Button></Card>
+      <Card><div><H2>Second login step</H2><Quiet className="mt-1">{m?.two ? `On. When you log in, ${APP} also asks for a code from your authenticator app. You have ${m.twoLeft} recovery ${m.twoLeft === 1 ? "code" : "codes"} left.` : "Off. With it, a stolen password alone is not enough to see your health data. You need an authenticator app, for example the password app of your phone."}</Quiet></div><Button variant={m?.two ? "secondary" : "default"} onClick={() => setTwo(true)}>{m?.two ? "Change or switch off" : "Switch it on"}</Button></Card>
       {m?.mail && !m.emailOk && <Card><div><H2>Confirm your email</H2><Quiet className="mt-1">Then you can choose a new password yourself if you ever forget it. We send a code to {m.email}.</Quiet></div><Button variant="secondary" disabled={s.busy} onClick={() => s.send(async () => { await call("/api/email", {}); setMail(true) })}>Send me a code</Button></Card>}
       <Card><div><H2>Devices</H2><Quiet className="mt-1">Lost a phone, or used a shared one? This signs you out everywhere, here too.</Quiet></div><Button variant="secondary" onClick={() => s.send(async () => { await call("/api/auth/out", { all: true }); setMe(null) })}>Sign out on all devices</Button></Card>
       <Err>{s.err}</Err>
       <Sheet open={open} onClose={() => setOpen(false)} title="Change your password">{open && <NewPassword close={() => setOpen(false)} />}</Sheet>
+      <Sheet open={two} onClose={() => setTwo(false)} title="Second login step">{two && <TwoStep close={() => setTwo(false)} />}</Sheet>
       <Sheet open={mail} onClose={() => setMail(false)} title="Check your email">{mail && <ConfirmEmail close={() => setMail(false)} />}</Sheet>
     </Page>
   )
+}
+/** The password, then the app, then the recovery codes, which are shown once. */
+function TwoStep({ close }: { close: () => void }) {
+  const [on] = React.useState(!!useMe()?.two), [pw, setPw] = React.useState(""), [got, setGot] = React.useState<{ secret: string; link: string } | null>(null), [c, setC] = React.useState(""), [codes, setCodes] = React.useState<string[] | null>(null), [off, setOff] = React.useState(false), [copied, setCopied] = React.useState(""), s = useSend()
+  const copy = async (t: string, k: string) => { try { await navigator.clipboard.writeText(t); setCopied(k) } catch { setCopied("no") } }
+  if (off) return <div className="grid gap-4"><p>The second step is off. Remove PanaFit from your authenticator app too.</p><Button onClick={close}>Done</Button></div>
+  if (codes) return <div className="grid gap-4"><p><b className="font-semibold">The second step is on.</b> Keep these recovery codes in a safe place, not only on this phone. Each works once, when you cannot use your app.</p><ul className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary p-4 text-center text-lg font-semibold tracking-[1px] text-secondary-foreground">{codes.map((x) => <li key={x}>{x}</li>)}</ul>{copied && <p role="status" className="text-[15px]">{copied === "no" ? "Copying did not work here. Write them down instead." : "Copied."}</p>}<Button variant="secondary" onClick={() => copy(codes.join("\n"), "codes")}>Copy the codes</Button><Button onClick={close}>I saved them</Button></div>
+  if (got) return <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (c.length < 6) return s.setErr("Enter the 6 digits from your app."); s.send(async () => { const r = await call("/api/two", { code: c }); setCodes(r.codes ?? []) }) }}>
+    <p>Add PanaFit to your authenticator app. On this phone, the button opens it. On another one, type the key.</p><Button asChild variant="secondary"><a href={got.link}>Open my authenticator app</a></Button>
+    <div className="grid gap-2 rounded-2xl bg-secondary p-4 text-secondary-foreground"><p id="two-key" className="text-lg font-semibold tracking-[1px] wrap-anywhere">{got.secret.match(/.{4}/g)!.join(" ")}</p><button type="button" className="min-h-11 w-fit font-semibold text-link" onClick={() => copy(got.secret, "key")}>{copied === "key" ? "Copied" : copied === "no" ? "Copying did not work here" : "Copy the key"}</button></div>
+    <Field label="Code from your app"><Input id="two-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="000000" className="text-center text-2xl font-semibold tracking-[8px] placeholder:font-normal" value={c} onChange={(e) => { setC(e.target.value.replace(/\D/g, "").slice(0, 6)); s.setErr("") }} /></Field><Err>{s.err}</Err><Button type="submit" disabled={s.busy}>Switch it on</Button></form>
+  return <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!pw) return s.setErr("Enter your password."); s.send(async () => { setGot(await call("/api/two", { password: pw })) }) }}>
+    <p>{on ? "Set it up again, for example on a new phone, or switch it off." : "First your password, to be sure that it is you."}</p><Secret id="two-pw" label="Your password" value={pw} set={(x) => { setPw(x); s.setErr("") }} /><Err>{s.err}</Err><Button type="submit" disabled={s.busy}>{on ? "Set it up again" : "Continue"}</Button>
+    {on && <Button type="button" variant="secondary" disabled={s.busy} onClick={() => (pw ? s.send(async () => { await call("/api/two", { password: pw, off: true }); setOff(true) }) : s.setErr("Enter your password."))}>Switch it off</Button>}</form>
 }
 function PrivacyPage() {
   const s = useSend(), [open, setOpen] = React.useState<"" | "delete" | "withdraw">(""), close = () => { setOpen(""); s.setErr("") }
   return (
     <Page title="Privacy and your data" sub="Other members never see your data." back={up}>
-      <Card className="gap-1"><H2>Policy</H2><Quiet>What is stored, why, and who else is involved.</Quiet><PrivacyLink /></Card>
+      <Card className="gap-1"><H2>Policy and terms</H2><Quiet>What is stored, why, and who else is involved.</Quiet><PrivacyLink /><PrivacyLink of="terms" /></Card>
       <Card><div><H2>Your data</H2><Quiet className="mt-1">{demo ? "In the real app you can download all your data here." : "Everything in one file: days, workouts, weights, drinks, nicotine and settings."}</Quiet></div>{!demo && <Button asChild variant="secondary"><a href="/api/export" download>Download my data</a></Button>}</Card>
       <Card><div><H2>Permission for health data</H2><Quiet className="mt-1">Taking it back deletes your health data, plans and insights. Your account stays.</Quiet></div><Button variant="secondary" onClick={() => setOpen("withdraw")}>Take back my permission</Button></Card>
       <Card><div><H2>Delete account</H2><Quiet className="mt-1">Removes your account and everything in it, for good.</Quiet></div><Button variant="ghost" className="border border-heart/50 text-heart" onClick={() => setOpen("delete")}>Delete my account</Button></Card>

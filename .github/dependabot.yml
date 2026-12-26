@@ -1,0 +1,6 @@
+# GitHub looks for newer and safer versions once a week and opens a pull request. The tests run on it before anybody merges it.
+version: 2
+updates:
+  - {package-ecosystem: npm, directory: /web, schedule: {interval: weekly}, groups: {web: {patterns: ["*"]}}}
+  - {package-ecosystem: npm, directory: /worker, schedule: {interval: weekly}, groups: {worker: {patterns: ["*"]}}}
+  - {package-ecosystem: github-actions, directory: /, schedule: {interval: monthly}}

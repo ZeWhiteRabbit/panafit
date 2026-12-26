@@ -10,7 +10,7 @@
   "preview_urls": false,
   "routes": [{ "pattern": "panafit.panalabs.xyz", "custom_domain": true }],
   "build": { "command": "cd .. && tools/pages.sh", "watch_dir": [] },
-  "assets": { "directory": "public", "run_worker_first": ["/api/*", "/health"] },
+  "assets": { "binding": "ASSETS", "directory": "public", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/health"] },
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "MEMBER", "class_name": "Member" }, { "name": "KEEPER", "class_name": "Keeper" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Member", "Keeper"] }],
   // Cloudflare Email Sending. It does nothing until the owner switches emails on, on the administration page.

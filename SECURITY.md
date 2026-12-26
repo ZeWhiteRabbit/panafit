@@ -8,4 +8,6 @@ PanaFit holds health data, so a weakness matters more than usual.
 - Only the newest version gets repairs.
 - This is a small project without profit. There is no reward, but we name you in the changelog if you like.
 
+What happens next: we confirm the weakness, repair it, and tell the people concerned if their data was at risk. Once it is repaired, you are free to write about it.
+
 How data is protected is described in `docs/technical-documentation.md`, under "Security and privacy".

@@ -2,6 +2,14 @@
 
 Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change that file, not this one.
 
+## 1.1.0 · 2026-12-26
+**A second step for the owner**
+
+- The Overview page reminds you to protect your own login with a second step
+- Switch off the second login step of a member who lost their phone, after you made sure that it is really them
+- The Overview page says when an account was not used for two years
+- Only the scripts of PanaFit itself can run in its pages, and unknown addresses show a proper page
+
 ## 1.0.0 · 2026-12-26
 **A version of its own**
 

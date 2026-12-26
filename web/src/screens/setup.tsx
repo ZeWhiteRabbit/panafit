@@ -9,6 +9,7 @@ import { Choice } from "@/components/ui/toggle-group"
 import { Field, Input } from "@/components/ui/field"
 import { APP, call, canConnect, demo, say, setMe, useMe, who, type Me } from "@/lib/account"
 import policy from "@/privacy.html?raw"
+import terms from "@/terms.html?raw"
 import { Sheet } from "@/components/ui/drawer"
 import { HELP, SOURCE } from "@/lib/links"
 import { bmi, healthy, words } from "@/lib/body"
@@ -129,7 +130,7 @@ export function useTwice() {
 const Keep = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Tick on={on} set={set} title="Keep me signed in" text="On this device, for 90 days. Turn this off on a shared device." />
 function Password() {
   const { w, why, fields } = useTwice(), [keep, setKeep] = React.useState(true), [ok, setOk] = React.useState(false), s = useSend()
-  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm that you have read the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, pin: mail.pin, password: w, policy: ok, remember: keep }); Object.assign(mail, { to: "", invite: "", pin: "", ask: false }) }))
+  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm the terms of use and the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, pin: mail.pin, password: w, policy: ok, remember: keep }); Object.assign(mail, { to: "", invite: "", pin: "", ask: false }) }))
   return (
     <Step icon={KeyRound} n={2} back="create" title="Choose a password" sub={`For ${mail.to}`} onSubmit={next} foot={<Button type="submit" disabled={s.busy}>Create account</Button>}>
       <input type="email" autoComplete="username" value={mail.to} readOnly hidden />
@@ -138,10 +139,14 @@ function Password() {
     </Step>
   )
 }
+/** The second step: six digits from the authenticator app, or a recovery code. */
+const Second = ({ v, set }: { v: string; set: (x: string) => void }) => <Card><Field label="Code from your authenticator app"><Input id="code2" autoFocus autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={12} placeholder="000000" className="text-center text-2xl font-semibold tracking-[6px] placeholder:font-normal" value={v} onChange={(e) => set(e.target.value)} /></Field><Quiet>No phone at hand? Type one of your recovery codes. Lost both? Write to <a className="font-semibold text-link wrap-anywhere" href={"mailto:" + HELP}>{HELP}</a>.</Quiet></Card>
 function Login() {
-  const [v, setV] = React.useState(mail.to), [w, setW] = React.useState(""), [keep, setKeep] = React.useState(true), s = useSend()
+  const [v, setV] = React.useState(mail.to), [w, setW] = React.useState(""), [keep, setKeep] = React.useState(true), [two, setTwo] = React.useState(false), [c, setC] = React.useState(""), s = useSend()
+  const send = () => s.send(async () => { const r = await call("/api/auth/login", { email: v.trim(), password: w, remember: keep, ...(two ? { code2: c } : {}) }); if (r.code2) return setTwo(true); mail.to = "" })
+  if (two) return <Step key="two" icon={ShieldCheck} back="welcome" title="One more step" sub={`Your account ${v.trim()} is protected by a second step.`} onSubmit={() => (c.replace(/\W/g, "").length < 6 ? s.setErr("Enter the 6 digits, or a recovery code.") : send())} foot={<><Button type="submit" disabled={s.busy}>Log in</Button><Button type="button" variant="ghost" onClick={() => { setTwo(false); setC(""); s.setErr("") }}>Back</Button></>}><Second v={c} set={(x) => { setC(x); s.setErr("") }} /><Err>{s.err}</Err></Step>
   return (
-    <Step icon={Hand} back="welcome" title="Welcome back" onSubmit={() => (!v.trim() || !w ? s.setErr("Enter your email and password.") : s.send(async () => { await call("/api/auth/login", { email: v.trim(), password: w, remember: keep }); mail.to = "" }))}
+    <Step icon={Hand} back="welcome" title="Welcome back" onSubmit={() => (!v.trim() || !w ? s.setErr("Enter your email and password.") : send())}
       foot={<><Button type="submit" disabled={s.busy}>Log in</Button><Button asChild variant="ghost"><a href="#forgot">Forgot your password?</a></Button></>}>
       <Card><Field label="Email"><Input id="email" type="email" autoComplete="username" autoCapitalize="none" value={v} onChange={(e) => { setV(e.target.value); mail.to = e.target.value.trim() }} /></Field><Secret id="password" label="Password" value={w} set={setW} /></Card>
       <Keep on={keep} set={setKeep} /><Err>{s.err}</Err>
@@ -160,11 +165,11 @@ function Forgot() {
   )
 }
 function Reset() {
-  const [v, setV] = React.useState(mail.to), [c, setC] = React.useState(mail.reset), { w, why, fields } = useTwice(), s = useSend(), clear = () => s.setErr("")
+  const [v, setV] = React.useState(mail.to), [c, setC] = React.useState(mail.reset), { w, why, fields } = useTwice(), [two, setTwo] = React.useState(false), [c2, setC2] = React.useState(""), s = useSend(), clear = () => s.setErr("")
   return (
-    <Step icon={KeyRound} back="login" title="Choose a new password" sub="The link or code works once." onSubmit={() => (!v.trim() ? s.setErr("Enter your email.") : !c.trim() ? s.setErr("Enter your reset code.") : why ? s.setErr(why) : s.send(async () => { await call("/api/auth/reset", { email: v.trim(), code: c, password: w, remember: true }); Object.assign(mail, { to: "", reset: "" }) }))} foot={<Button type="submit" disabled={s.busy}>Save and log in</Button>}>
+    <Step icon={KeyRound} back="login" title="Choose a new password" sub="The link or code works once." onSubmit={() => (!v.trim() ? s.setErr("Enter your email.") : !c.trim() ? s.setErr("Enter your reset code.") : why ? s.setErr(why) : two && c2.replace(/\W/g, "").length < 6 ? s.setErr("Enter the 6 digits, or a recovery code.") : s.send(async () => { const r = await call("/api/auth/reset", { email: v.trim(), code: c, password: w, remember: true, ...(two ? { code2: c2 } : {}) }); if (r.code2) return setTwo(true); Object.assign(mail, { to: "", reset: "" }) }))} foot={<Button type="submit" disabled={s.busy}>Save and log in</Button>}>
       <Card><Field label="Email"><Input id="email" type="email" autoComplete="username" autoCapitalize="none" value={v} onChange={(e) => { setV(e.target.value); clear() }} /></Field><Field label="Reset code"><Input id="reset" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} placeholder="XXXX-XXXX" className="text-lg font-semibold tracking-[2px] uppercase placeholder:font-normal" value={c} onChange={(e) => { setC(e.target.value); clear() }} /></Field></Card>
-      <Card>{fields("New password", clear)}</Card><Err>{s.err}</Err>
+      <Card>{fields("New password", clear)}</Card>{two && <Second v={c2} set={(x) => { setC2(x); clear() }} />}<Err>{s.err}</Err>
     </Step>
   )
 }
@@ -206,16 +211,16 @@ function About() {
   return <Step icon={Smile} n={3} title="Nice to meet you" sub="A few details, so the app fits you." onSubmit={() => p.save(() => go("consent"))} foot={<><Button type="submit" disabled={p.busy}>Continue</Button><SignOut /></>}>{p.fields}<Err>{p.err}</Err></Step>
 }
 const SignOut = () => <Button variant="ghost" onClick={() => call("/api/auth/out", {}).catch(() => {}).then(() => setMe(null))}>Use a different email</Button>
-export function PrivacyLink() {
-  const [open, setOpen] = React.useState(false)
-  return <><button type="button" className="flex min-h-11 w-fit items-center text-[15px] font-semibold text-link" onClick={() => setOpen(true)}>Read the privacy policy</button>
-    <Sheet open={open} onClose={() => setOpen(false)} title={`${APP} privacy policy`}><div className="policy" dangerouslySetInnerHTML={{ __html: policy }} /><Button className="mt-5 w-full" variant="secondary" onClick={() => setOpen(false)}>Close</Button></Sheet></>
+export function PrivacyLink({ of = "privacy" }: { of?: "privacy" | "terms" }) {
+  const [open, setOpen] = React.useState(false), name = of === "terms" ? "terms of use" : "privacy policy"
+  return <><button type="button" className="flex min-h-11 w-fit items-center text-[15px] font-semibold text-link" onClick={() => setOpen(true)}>Read the {name}</button>
+    <Sheet open={open} onClose={() => setOpen(false)} title={`${APP} ${name}`}><div className="policy" dangerouslySetInnerHTML={{ __html: of === "terms" ? terms : policy }} /><Button className="mt-5 w-full" variant="secondary" onClick={() => setOpen(false)}>Close</Button></Sheet></>
 }
 /** Never ticked in advance. The server refuses an account without it and stores the version and the time. */
-const Confirm = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Card className="gap-1"><label className="flex cursor-pointer items-start gap-3.5"><input id="policy" type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5 size-5.5 shrink-0 accent-(--primary)" /><span className="font-semibold">I have read the privacy policy</span></label><div className="pl-9"><PrivacyLink /></div></Card>
+const Confirm = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Card className="gap-1"><label className="flex cursor-pointer items-start gap-3.5"><input id="policy" type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5 size-5.5 shrink-0 accent-(--primary)" /><span className="font-semibold">I accept the terms of use, and I have read the privacy policy</span></label><div className="grid pl-9"><PrivacyLink of="terms" /><PrivacyLink /></div></Card>
 function Policy() {
   const [ok, setOk] = React.useState(false), s = useSend()
-  return <Step icon={ShieldCheck} title="Our privacy policy has changed" sub="Read the new version and confirm to go on." onSubmit={() => (ok ? s.send(() => call("/api/policy", { confirm: true })) : s.setErr("Confirm that you have read the privacy policy."))} foot={<Button type="submit" disabled={s.busy}>Continue</Button>}><Confirm on={ok} set={setOk} /><Err>{s.err}</Err></Step>
+  return <Step icon={ShieldCheck} title="New terms and privacy policy" sub="Read the new versions and confirm to go on." onSubmit={() => (ok ? s.send(() => call("/api/policy", { confirm: true })) : s.setErr("Confirm the terms of use and the privacy policy."))} foot={<Button type="submit" disabled={s.busy}>Continue</Button>}><Confirm on={ok} set={setOk} /><Err>{s.err}</Err></Step>
 }
 function Consent() {
   const m = useMe()!, [a, setA] = React.useState(m.health), [b, setB] = React.useState(m.ai), [bye, setBye] = React.useState(false), s = useSend()

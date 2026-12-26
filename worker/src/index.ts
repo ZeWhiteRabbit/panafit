@@ -9,6 +9,6 @@ export default {
     const path = new URL(req.url).pathname
     if (path === "/health") return Response.json({ ok: true, version: VERSION, admin: ADMIN }, { headers: { "Cache-Control": "no-store" } })
     if (path.startsWith("/api/")) return inside(env.HUB, env).getByName("hub").fetch(req)
-    return new Response("Not found", { status: 404 })
+    return env.ASSETS.fetch(req)                                    // no such page: the one that says so
   },
 } satisfies ExportedHandler<Env>

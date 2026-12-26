@@ -10,6 +10,7 @@ PanaFit's own code is under the GNU Affero General Public License, version 3 (`L
 | [Lucide](https://lucide.dev) | Icons | ISC |
 | [Tailwind CSS](https://tailwindcss.com), clsx, tailwind-merge | Styles | MIT |
 | class-variance-authority | Button variants | Apache-2.0 |
+| Word list of [zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn) | Refusing common passwords | MIT |
 | [Figtree](https://github.com/erikdkennedy/figtree) | The typeface | SIL Open Font License 1.1 |
 
 `web/package-lock.json` names every package with its licence. The server uses none at run time. `worker/package-lock.json` names the tools that build and test it.

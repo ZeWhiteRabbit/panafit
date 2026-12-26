@@ -11,12 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with: {python-version: "3.13"}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with: {node-version: "22"}
       - run: tools/secrets.sh
+      - name: No known weakness in the packages
+        run: (cd web && npm audit --audit-level=high) && (cd worker && npm audit --audit-level=high)
       - run: python3 tools/changelog.py --check
       - run: python3 tools/progress.py --check
       - run: tools/build.sh

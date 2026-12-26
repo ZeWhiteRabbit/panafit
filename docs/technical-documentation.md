@@ -1,6 +1,6 @@
 # PanaFit: technical documentation
 
-For people who want to understand, change or run PanaFit. It describes version 0.17.0.
+For people who want to understand, change or run PanaFit. It describes version 0.18.0.
 
 ## Overview
 
@@ -125,7 +125,9 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 
 ## Security and privacy
 
-- **Passwords** are stored with scrypt and a salt of their own. A login takes equally long for an address that does not exist.
+- **Passwords** are stored with scrypt (N 2^15, r 8, p 3) and a salt of their own. Hashes from before 0.18.0 are renewed at the next login. Going back to 0.17.0 would lock out everybody whose hash was renewed. Very common passwords are refused. A login takes equally long for an address that does not exist.
+- **The second step** is a code from an authenticator app (RFC 6238), in `worker/src/two.ts`. Its secret is encrypted, each code works once, and there are 8 recovery codes. A link for a new password does not get around it. The owner can switch it off for a member who lost their phone, and a new `OWNER_CODE` does that for the owner.
+- **Unused accounts** are deleted after two years, a month after a warning. That happens only while emails are on.
 - **Sessions** are random tokens in a cookie that scripts cannot read (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`). Only a keyed hash is stored.
 - **Requests that change something** must come from the app's own address and be JSON.
 - **Limits** on logins, codes and passwords are kept in the database, so they hold after a restart.
@@ -133,7 +135,7 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 - **The owner** needs the password again for the administration page, which locks after an hour. There is no way in it to see health data. Whoever has the owner's Cloudflare account could open the databases, and the privacy policy says so.
 - **The debug log** never holds names, addresses, codes, internet addresses, health values or what somebody typed. A member is a short code. It is deleted after 14 days.
 - **Deleting** an account or taking back consent deletes the database at once. Cloudflare can restore it for 30 days. Keeper remembers the deletion, so a restore does not bring it back.
-- **The pages** load nothing from other companies. The rules for the browser are in `worker/pages.mjs`.
+- **The pages** load nothing from other companies. The rules for the browser are in `worker/pages.mjs`. Only the scripts in the built pages may run, each known by its fingerprint.
 
 - **Access to a tracker** is encrypted by the Hub and stored with the member, never shown again, and never written to the log or the download.
 - **A breach** is reported to the data protection commissioner within 72 hours, as the GDPR asks, and to a connected service within the time its contract sets. For Garmin's developer program that is 24 hours.
@@ -146,6 +148,7 @@ All answers are JSON. Errors are `{ "error": "a sentence for the person" }`. The
 
 | Path | What it does |
 |---|---|
+| `POST /api/two` | The second login step: on, first code, off |
 | `POST /api/auth/check`, `pin`, `join`, `login`, `ask`, `reset`, `out` | Join, log in, new password, log out |
 | `GET /api/me` | Who is signed in, and the next step of the setup |
 | `POST /api/profile`, `consent`, `onboard`, `policy`, `email`, `password`, `delete` | The account |
@@ -181,6 +184,7 @@ Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 le
 | Test | What it checks |
 |---|---|
 | `api.py` | Accounts, consent, limits, that nobody sees another member's data |
+| `two.py`, `uitwo.py` | The second login step, password hashes, unused accounts, public pages |
 | `mail.py` | Codes and links by email |
 | `stats.py` | Statistics, the debug log, going back in time |
 | `owner.py` | The administration page, the key and the models |

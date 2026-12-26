@@ -5,8 +5,8 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 | Goal | What it means | Done |
 |---|---|---|
 | Online | Website and app run at Cloudflare, and the first account works. | 3 of 5 |
-| First tracker | A member connects a tracker, and new data arrives by itself. | 2 of 8 |
-| Closed beta | 25 people use it, and what they say decides what comes next. | 7 of 8 |
+| First tracker | A member connects a tracker, and new data arrives by itself. | 3 of 9 |
+| Closed beta | 25 people use it, and what they say decides what comes next. | 9 of 11 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
@@ -24,6 +24,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 
 ## Later
 
+- [ ] Let somebody from outside test the security
 - [ ] More trackers: Polar, Withings, Oura and others **Help is welcome.**
 - [ ] More languages **Help is welcome.**
 - [ ] A short message in the morning with the advice of the day **Help is welcome.**
@@ -42,8 +43,11 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] Connect and sync your own Garmin, every hour (tested with made-up data)
 - [x] Every page names the tracker its data comes from
 - [x] Confirm email addresses, and choose a new password by email
+- [x] A second login step with an authenticator app
+- [x] Terms of use, and a privacy policy with all rights and legal grounds
 - [x] Readiness needs more than one good signal, and finished sessions count toward goals
 - [x] The administration page has its own version and changelog
 - [x] Pages for PanaLabs and PanaFit
+- [x] A public page about security and data protection, for members and for the companies behind the trackers
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

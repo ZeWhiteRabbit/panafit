@@ -110,7 +110,7 @@ export function Build() {
   const wait = job.busy ? `Writing your draft, ${Math.round((Date.now() - job.since) / 1000)} s…` : ""
   const use = () => { save("planPrev", s.plan); save("plan", d); save("draft", null); location.hash = "plan" }
   return (
-    <Page back={["plan", "Plan"]} title={d ? `Draft: ${d.name}` : base ? "Change your plan" : "Build a plan"} sub={d ? undefined : "Claude writes a draft from your request and your last 8 weeks. You approve it."}>
+    <Page back={["plan", "Plan"]} title={d ? `Draft: ${d.name}` : base ? "Change your plan" : "Build a plan"} sub={d ? undefined : "An AI (Claude) writes a draft from your request and your last 8 weeks. You approve it."}>
       {d && <><Card><p>{d.summary}</p><div className="grid grid-cols-2 gap-3"><Button onClick={use}>Use this plan</Button><Button variant="secondary" onClick={() => save("draft", null)}>Discard</Button></div></Card>
         {d.weeks.map((q, i) => <React.Fragment key={i}><div className="px-1.5 pt-2"><H2>Week {i + 1}, from {dayMonth(addDays(parseDay(d.start), i * 7))}</H2><Quiet>{q.focus.replace(/\.?$/, ".")} {dur(q.sessions.reduce((t, x) => t + x.minutes, 0))} in total.</Quiet></div>
           {q.sessions.map((x) => <details key={x.day} className="rounded-3xl bg-card"><summary className="cursor-pointer list-none rounded-3xl [&::-webkit-details-marker]:hidden"><Row sport={x.sport} over={weekday(addDays(monday(), x.day))} title={x.title} sub={sub(x)} right={<ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground [details[open]_&]:rotate-90" />} /></summary><ul className="grid list-disc gap-1 pr-5 pb-4.5 pl-10 text-[15px] wrap-anywhere">{x.steps.map((y, k) => <li key={k}>{y}</li>)}</ul></details>)}</React.Fragment>)}</>}

@@ -16,6 +16,7 @@ Read `README.md` and `docs/technical-documentation.md` first. These rules hold f
 ## No data is ever lost
 - A change to a database is a new list at the end of `STEPS` in `worker/src/hub.ts` or `worker/src/member.ts`. A released step is never edited.
 - Older versions must be able to run on the changed tables, because a rollback in Cloudflare changes only the code: add columns and tables, and remove them only a version after the code stopped using them.
+- The Content Security Policy in `worker/pages.mjs` allows only the scripts it finds in the built pages, by their fingerprint. Nothing at Cloudflare may change the pages on the way: email obfuscation, Rocket Loader, automatic HTTPS rewrites and Web Analytics stay off for panalabs.xyz.
 - Durable Object classes are never renamed or deleted in `worker/wrangler.jsonc`: that deletes their data.
 
 ## Never in this repository
@@ -27,7 +28,9 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 - What goes to Anthropic never identifies a person. Drinks, nicotine and the Health Score are never sent.
 - Health consent and AI consent are separate, and nothing is ticked beforehand.
 - An unconfirmed email address never gets a link for a new password: it could belong to a stranger.
-- A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`.
+- A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`, and also `trust.py` in `panafit-website` and the data protection file (`compliance/` in `panalabs-website`).
+- The privacy policy and the terms speak as PanaFit: "we". The owner's name stands there once, because the GDPR asks who is responsible.
+- No key for Anthropic goes into the running app before the commissioner in Cyprus was told about the transfer (Law 125(I)/2018, section 17).
 
 ## Words
 PanaFit works with health data in general. Brand names of trackers appear where somebody picks their own, and all are treated alike. The one exception is the line "With data from …" (`From` in `web/src/components/head.tsx`): services like Garmin require it below the title of every page that shows their data or something made from it. Never remove it.

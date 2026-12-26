@@ -1,5 +1,18 @@
 [
  {
+  "version": "0.18.0",
+  "date": "2026-12-26",
+  "title": "Safer login, clearer rules",
+  "new": [
+   "A second login step with an authenticator app, in the settings under Password and devices. We recommend it",
+   "PanaFit now has terms of use. You accept them once, together with the new privacy policy",
+   "The privacy policy names your rights, the legal grounds, how long data is kept, and who helps us run the app",
+   "Very common passwords are refused, and passwords are stored with stronger protection",
+   "The coach says clearly that it is an AI",
+   "An account that nobody used for two years is deleted, a month after a warning by email"
+  ]
+ },
+ {
   "version": "0.17.0",
   "date": "2026-12-26",
   "title": "Fair numbers",

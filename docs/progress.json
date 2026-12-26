@@ -91,6 +91,18 @@
    "title": "Confirm email addresses, and choose a new password by email"
   },
   {
+   "id": "two",
+   "goal": "beta",
+   "state": "done",
+   "title": "A second login step with an authenticator app"
+  },
+  {
+   "id": "terms",
+   "goal": "beta",
+   "state": "done",
+   "title": "Terms of use, and a privacy policy with all rights and legal grounds"
+  },
+  {
    "id": "fair",
    "goal": "beta",
    "state": "done",
@@ -109,6 +121,12 @@
    "title": "Pages for PanaLabs and PanaFit"
   },
   {
+   "id": "trust",
+   "goal": "data",
+   "state": "done",
+   "title": "A public page about security and data protection, for members and for the companies behind the trackers"
+  },
+  {
    "id": "check-live",
    "goal": "live",
    "state": "now",
@@ -121,6 +139,13 @@
    "state": "next",
    "who": "claude",
    "title": "Repair the small things found while testing the live app"
+  },
+  {
+   "id": "outside",
+   "goal": "beta",
+   "state": "later",
+   "who": "owner",
+   "title": "Let somebody from outside test the security"
   },
   {
    "id": "garmin",
