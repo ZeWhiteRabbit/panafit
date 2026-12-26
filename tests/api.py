@@ -87,7 +87,7 @@ try:
     L=U();T('login',L('/api/auth/login',{'email':' DANA@example.com','password':PW,'remember':False})[0]==200 and 'Max-Age' not in L.sc and 'HttpOnly' in L.sc and 'SameSite=Lax' in L.sc,L.sc);T('logged in',L('/api/data')[0]==200)
     a1=U()('/api/auth/login',{'email':'dana@example.com','password':'wrong wrong wrong'});a2=U()('/api/auth/login',{'email':'nobody@example.com','password':'wrong wrong wrong'});T('same answer for unknown',a1==a2 and a1[0]==400,(a1,a2))
     def took(e):s=time.time();U()('/api/auth/login',{'email':e,'password':'wrong wrong wrong'});return time.time()-s
-    q1,q2=sorted(took('dana@example.com') for _ in range(5))[2],sorted(took('nobody@example.com') for _ in range(5))[2];T('same time for unknown',abs(q1-q2)<.05,(q1,q2))
+    q=[(took('dana@example.com'),took('nobody@example.com')) for _ in range(7)];q1,q2=min(x[0] for x in q),min(x[1] for x in q);T('same time for unknown',q1>.03 and .8<q1/q2<1.25,q)      # in turns, and the quickest of each: a busy computer only ever makes it slower
     for w in (None,'',['x'],{'a':1},5):T('odd password',U()('/api/auth/login',{'email':'dana@example.com','password':w})[0]==400)
     b=U();T('password guessing stops',[b('/api/auth/login',{'email':'alex@example.com','password':f'guess number {i}'})[0] for i in range(9)][-1]==429)
     # change and reset
