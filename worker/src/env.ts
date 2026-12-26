@@ -37,7 +37,7 @@ export type Version = { version: string; date: string; title: string; new: strin
 export const VERSIONS = versions as Version[], VERSION = VERSIONS[0]!.version, ADMINS = admins as Version[], ADMIN = ADMINS[0]!.version
 export const APP = "PanaFit", DAY = 86400
 /** Change this when the privacy policy or the terms of use change: everybody is then asked to confirm it again. */
-export const POLICY = "2026-12-26.3"
+export const POLICY = "2026-12-26.4"
 
 /** The same namespace, bound to the EU. */
 export const inside = <T extends Rpc.DurableObjectBranded | undefined>(ns: DurableObjectNamespace<T>, env: Env) => (env.JURISDICTION ? ns.jurisdiction(env.JURISDICTION as DurableObjectJurisdiction) : ns)

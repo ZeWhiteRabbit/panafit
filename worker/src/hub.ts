@@ -36,6 +36,8 @@ const STEPS = [[
   // the second step of the login: the shared secret (encrypted), one that is not confirmed yet, the last code used, and the digests of the recovery codes
   "ALTER TABLE person ADD COLUMN two TEXT", "ALTER TABLE person ADD COLUMN two_new TEXT", "ALTER TABLE person ADD COLUMN two_last INTEGER", "ALTER TABLE person ADD COLUMN two_codes TEXT",
   "ALTER TABLE person ADD COLUMN idle_at INTEGER",                   // when somebody was told that an unused account will be deleted
+], [
+  "ALTER TABLE invite_code ADD COLUMN maker TEXT",                   // the member who made this personal invite, or empty after they left. NULL: a code of the owner
 ]]
 type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
 type O = Record<string, any>
@@ -47,6 +49,7 @@ const EASY = ["password", "passwort", "qwertyuiop", "1234567890", "0123456789", 
 const RESERVED = ["admin", "administrator", "owner", "support", "help", "coach", "panafit", "panalabs", "anthropic", "claude", "system", "root", "moderator", "security", "null", "undefined"]
 const FULL = "The beta is full at the moment. Ask the person who gave you the code."
 const ALWAYS = 4102444800                                            // a code works until the owner disables it: 1 January 2100
+const GUESTS = 3, LASTS = 14                                        // personal invites for each member until the owner chooses another number, and the days a link works
 const OPEN = 3600                                                    // the administration page locks itself after an hour without use
 const KEEP_LOG = 14, BACK = 30, IDLE = 730, WARN = 30              // days. An account that nobody used for two years is deleted, a month after a warning
 const LINES = ["haiku", "sonnet", "opus", "fable"]                   // models, from light to strong
@@ -163,11 +166,36 @@ export class Hub extends DurableObject<Env> {
     this.limit("invite:" + a.ip, 30, 3600)
     if (mine) this.limit("owner", 60, 3600)
     if (this.setting("join_off") && !mine) throw new Refuse(400, `${APP} is not taking new members at the moment.`)
-    if (mine ? !this.ownerCode(code) : !this.db.one("SELECT 1 FROM invite_code WHERE code=? AND expires>?", code, now())) { this.use.add("on:wrong"); throw new Refuse(400, "That invite code is not valid. Check it, or ask the person who gave it to you.") }
+    if (mine ? !this.ownerCode(code) : !this.usable(code)) { this.use.add("on:wrong"); throw new Refuse(400, "That invite code is not valid. Check it, or ask the person who gave it to you.") }
     if (this.db.one("SELECT 1 FROM person WHERE email=?", email)) throw new Refuse(400, "There is already an account with this email. Log in instead.")
     if (this.full()) throw new Refuse(400, FULL)
     return { email, code, mine }
   }
+  /** A code of the owner works until it is disabled. A personal invite works once, for two weeks, and only while its maker is an active member and members may invite. */
+  private usable(code: string) {
+    const c = this.db.one("SELECT i.maker,i.used,i.expires,p.paused_at,p.id FROM invite_code i LEFT JOIN person p ON p.id=i.maker WHERE i.code=?", code), open = !!c && c.expires > now()
+    if (!c || c.maker === null) return open
+    if (c.used) throw new Refuse(400, "That invite was already used. Each one is for one person.")
+    return open && !!c.id && !c.paused_at && this.guests() > 0
+  }
+  private guests(): number { return this.setting<number>("guests") ?? GUESTS }
+  /** What a member sees of the own invites: whether a link was used, never by whom. */
+  private invites(p: Person) {
+    const t = now(), l = this.db.rows("SELECT code,created,expires,used FROM invite_code WHERE maker=? AND (used>0 OR expires>?) ORDER BY used,created DESC,rowid DESC", p.id, t), most = this.guests()
+    return { most, left: Math.max(0, most - l.length), days: LASTS, closed: this.setting("join_off") ? "off" : this.full() ? "full" : "", list: l.map((c) => (c.used ? { used: true, made: c.created } : { code: c.code, made: c.created, until: c.expires })) }
+  }
+  private invite(p: Person, j: O) {
+    if (j.drop !== undefined) { if (!this.db.run("DELETE FROM invite_code WHERE code=? AND maker=? AND used=0", cleanCode(j.drop), p.id)) throw new Refuse(400, "That invite was already used or has ended."); return }
+    if (j.make !== true) throw new Refuse(400, "Bad request")
+    if (!p.done_at) throw new Refuse(403, "Finish setting up your account first.")
+    const v = this.invites(p)
+    if (v.closed) throw new Refuse(400, v.closed === "full" ? "The beta is full at the moment." : `${APP} is not taking new members at the moment.`)
+    if (!v.left) throw new Refuse(400, v.most ? "You have no invites left." : "Members cannot invite at the moment.")
+    this.limit("invites:" + p.id, 20, DAY, "That is enough for today. Continue tomorrow.")
+    this.db.run("INSERT INTO invite_code(code,label,created,expires,maker) VALUES(?,?,?,?,?)", newCode(), "", now(), now() + LASTS * DAY, p.id); this.did(p, "do:invite")
+  }
+  /** Somebody leaves: their open invites end, and nothing says any more who invited the others. */
+  private orphans(pid: string) { this.db.run("DELETE FROM invite_code WHERE maker=? AND used=0", pid); this.db.run("UPDATE invite_code SET maker='' WHERE maker=?", pid) }
   // Emails are a switch of the owner. Off: an invite code is enough, and the owner helps with a forgotten password. On: addresses are confirmed, and members help themselves.
   private mailing() { return !!this.setting("mail") && !!this.env.EMAIL }
   /** Sends one email. The debug log says that it happened and why it failed, never to whom. */
@@ -192,7 +220,7 @@ export class Hub extends DurableObject<Env> {
     if (checked) this.checkPin(email, a.j.pin)
     if (a.j.policy !== true) throw new Refuse(400, "Confirm the terms of use and the privacy policy.")
     const password = scramble(goodPassword(a.j.password, email)), t = now(), pid = randomBytes(16).toString("hex")
-    if (mine) this.keep("owner_code", this.digest(code)); else this.db.run("UPDATE invite_code SET used=used+1 WHERE code=?", code)
+    if (mine) this.keep("owner_code", this.digest(code)); else this.db.run("UPDATE invite_code SET used=used+1,expires=CASE WHEN maker IS NULL THEN expires ELSE ? END WHERE code=?", t, code)      // a personal invite is for one person
     this.db.run("INSERT INTO person(id,email,created,seen,password,policy,policy_at,invite,email_at) VALUES(?,?,?,?,?,?,?,?,?)", pid, email, t, t, password, POLICY, t, mine ? null : code, checked ? t : null)
     this.db.run("DELETE FROM pin WHERE email=?", email)
     this.use.visit(pid, mine)
@@ -203,7 +231,7 @@ export class Hub extends DurableObject<Env> {
     this.limit("login:" + a.ip, 30, 900); this.limit(`login:${a.ip}:${email}`, 8, 900); this.limit("login@" + email, 40, 3600)
     const p = this.db.one<Person>("SELECT * FROM person WHERE email=?", email)
     if (!right(a.j.password, p?.password)) { this.write("INFO", "login refused", { member: p ? this.tag(p.id) : "unknown" }); throw new Refuse(400, "That email or password is not right.") }
-    if (p!.paused_at) throw new Refuse(400, "This account is paused. Ask the person who invited you.")
+    if (p!.paused_at) throw new Refuse(400, `This account is paused. Write to ${this.env.MAIL_HELP}.`)
     if (old(p!.password)) this.db.run("UPDATE person SET password=? WHERE id=?", scramble(a.j.password), p!.id)
     if (p!.two && !this.second(p!, a.j.code2)) return send(200, { code2: true })
     this.db.run("DELETE FROM ask WHERE person=?", p!.id)              // remembered it after all
@@ -275,7 +303,7 @@ export class Hub extends DurableObject<Env> {
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
     return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), step: this.step(p),
-      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION }
+      watch: !!p.watch, tracker: p.watch ?? "", trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null }
   }
   private nameProblem(u: string, pid: string) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return "Use 3 to 20 letters, numbers or underscores."
@@ -315,7 +343,7 @@ export class Hub extends DurableObject<Env> {
     await this.keeper().gone(pid, "all")
     const p = this.person(pid)
     for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, pid)
-    this.db.run("DELETE FROM person WHERE id=?", pid)
+    this.db.run("DELETE FROM person WHERE id=?", pid); this.orphans(pid)
     if (p) this.db.run("DELETE FROM reset WHERE email=?", p.email)
     await this.member(pid).wipe()
   }
@@ -447,7 +475,7 @@ export class Hub extends DurableObject<Env> {
   }
   protected async housekeeping() {
     const t = now(), db = this.db, today = this.today()
-    db.run("DELETE FROM session WHERE expires<?", t); db.run("DELETE FROM reset WHERE expires<?", t); db.run("DELETE FROM admin_open WHERE until<?", t); db.run("DELETE FROM ask WHERE at<?", t - 7 * DAY); db.run("DELETE FROM hit WHERE at<?", t - DAY)
+    db.run("DELETE FROM session WHERE expires<?", t); db.run("DELETE FROM reset WHERE expires<?", t); db.run("DELETE FROM admin_open WHERE until<?", t); db.run("DELETE FROM ask WHERE at<?", t - 7 * DAY); db.run("DELETE FROM hit WHERE at<?", t - DAY); db.run("DELETE FROM invite_code WHERE maker IS NOT NULL AND used=0 AND expires<?", t)
     db.run("DELETE FROM ai WHERE day<?", iso(num(today) - 90)); db.run("DELETE FROM log WHERE at<?", t - 365 * DAY); db.run("DELETE FROM journal WHERE at<?", t - KEEP_LOG * DAY); db.run("DELETE FROM journal WHERE id<(SELECT MAX(id)-50000 FROM journal)")
     this.use.flush(); this.use.tidy()
     for (const r of db.rows("SELECT id,created FROM person WHERE profile_at IS NULL AND created<? AND email<>?", t - 7 * DAY, this.owner)) { this.use.left(r.created); await this.remove(r.id) }      // never finished signing up
@@ -489,7 +517,7 @@ export class Hub extends DurableObject<Env> {
     const keeper = this.keeper(), r: Restore | null = JSON.parse(await keeper.get("restore"))
     if (!r) return
     for (const g of await keeper.since(r.at)) {
-      if (g.what === "all") { for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, g.id); this.db.run("DELETE FROM person WHERE id=?", g.id) }
+      if (g.what === "all") { for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, g.id); this.db.run("DELETE FROM person WHERE id=?", g.id); this.orphans(g.id) }
       else this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,goal_at=NULL,plan_at=NULL,watch_at=NULL,watch=NULL,watch_bad=NULL,history_at=NULL,done_at=NULL WHERE id=?", g.id)
       await this.member(g.id).wipe()
     }
@@ -504,13 +532,14 @@ export class Hub extends DurableObject<Env> {
   private async view() {
     const t = now(), db = this.db, d = num(this.today()), by = (q: string, k: string, ...a: unknown[]) => new Map(db.rows(q, ...a).map((r) => [r[k], r]))
     const here = by("SELECT person,COUNT(*) n FROM active WHERE day>? GROUP BY person", "person", iso(d - 30)), month = by("SELECT person,SUM(n) n FROM ai WHERE day>=? GROUP BY person", "person", iso(d - 30)), per = by("SELECT day,SUM(n) n FROM ai WHERE day>? GROUP BY day", "day", iso(d - 14)), asked = by("SELECT person,at FROM ask", "person")
-    const codes = db.rows("SELECT * FROM invite_code ORDER BY created DESC, rowid DESC"), alias = new Map(codes.map((c) => [c.code, c.label ?? ""])), people = db.rows<Person>("SELECT * FROM person ORDER BY created"), names = new Map(people.map((p) => [p.id, p.username ? "@" + p.username : p.email])), key = this.aiKey(), models = { coach: this.modelFor("coach"), rest: this.modelFor("rest") }
+    const every = db.rows("SELECT * FROM invite_code ORDER BY created DESC, rowid DESC"), codes = every.filter((c) => c.maker === null), guests = every.filter((c) => c.maker !== null && (c.used || c.expires > t)), people = db.rows<Person>("SELECT * FROM person ORDER BY created"), names = new Map(people.map((p) => [p.id, p.username ? "@" + p.username : p.email])), by1 = (m: string) => names.get(m) ?? "a former member", alias = new Map(every.map((c) => [c.code, c.maker === null ? c.label ?? "" : "Invited by " + by1(c.maker)])), key = this.aiKey(), models = { coach: this.modelFor("coach"), rest: this.modelFor("rest") }
     const marks: Marks | null = JSON.parse(await this.keeper().get("marks"))
     return {
       now: t, url: this.env.BASE_URL, places: [people.length, this.places],
       members: people.map((p) => { const mine = p.email === this.owner; return { id: p.id, email: p.email, name: p.name, username: p.username, joined: p.created, seen: p.seen, step: this.step(p), tag: this.tag(p.id), paused: !!p.paused_at, owner: mine, two: !!p.two, ai: month.get(p.id)?.n ?? 0, here: here.get(p.id)?.n ?? 0, asked: asked.get(p.id)?.at ?? null, code: mine ? "" : p.invite ?? "", alias: mine ? "" : alias.get(p.invite) ?? "", policy: p.policy === POLICY, email_ok: !!p.email_at } }),
       codes: codes.map((c) => ({ code: c.code, alias: c.label ?? "", used: c.used, on: c.expires > t, made: c.created })),
-      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing() },
+      guests: guests.map((c) => { const p = people.find((x) => x.invite === c.code); return { by: by1(c.maker), made: c.created, until: c.expires, used: !!c.used, who: p ? names.get(p.id)! : "" } }),
+      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing(), guests: this.guests() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
       ai: { key: !!key, from: this.secret("ai_key") ? "page" : key ? "secret" : "", last: key.slice(-4), models, prices: Object.fromEntries(Object.values(models).map((m) => [m, this.priceOf(m)])), each: Number(this.env.AI_PER_PERSON_PER_DAY), all: Number(this.env.AI_TOTAL_PER_DAY), days: Array.from({ length: 14 }, (_, i) => per.get(iso(d - 13 + i))?.n ?? 0) },
       system: { version: VERSION, admin: ADMIN, started: db.one("SELECT at FROM release ORDER BY id DESC LIMIT 1").at as number, steps: [STEPS.length, MEMBER_STEP], data: this.setting("size") ?? this.ctx.storage.sql.databaseSize, place: this.env.JURISDICTION, errors: db.rows("SELECT at,line what FROM journal WHERE level='ERROR' AND at>? ORDER BY id DESC LIMIT 30", t - 7 * DAY).map((e) => ({ at: e.at, what: e.what.split(" | ")[0].slice(0, 160) })) },
@@ -533,7 +562,7 @@ export class Hub extends DurableObject<Env> {
         db.run("INSERT INTO invite_code(code,label,created,expires) VALUES(?,?,?,?)", newCode(), a, now(), ALWAYS); this.note("Made an invite code"); return {} }
       case "code_on": case "alias": {
         const code = cleanCode(j.code)
-        if (!(j.do === "alias" ? db.run("UPDATE invite_code SET label=? WHERE code=?", this.aliasOk(j.alias, code), code) : db.run("UPDATE invite_code SET expires=? WHERE code=?", on ? ALWAYS : now(), code))) throw new Refuse(400, "That code does not exist.")
+        if (!(j.do === "alias" ? db.run("UPDATE invite_code SET label=? WHERE code=? AND maker IS NULL", this.aliasOk(j.alias, code), code) : db.run("UPDATE invite_code SET expires=? WHERE code=? AND maker IS NULL", on ? ALWAYS : now(), code))) throw new Refuse(400, "That code does not exist.")
         this.note(j.do === "alias" ? "Renamed an invite code" : on ? "Enabled an invite code" : "Disabled an invite code"); return {}
       }
       case "key": {
@@ -553,6 +582,7 @@ export class Hub extends DurableObject<Env> {
         if (cost != null) this.set("prices", { ...(this.setting<O>("prices") ?? {}), [model]: cost })
         this.note(`Set the model for ${j.for === "coach" ? "the coach" : "plans and insights"}: ${model}`); return {}
       }
+      case "guests": { const n = j.value; if (!Number.isInteger(n) || n < 0 || n > 10) throw new Refuse(400, "Choose a number from 0 to 10."); this.set("guests", n); this.note(n ? `Set the invites for each member to ${n}` : "Members can no longer invite"); return {} }
       case "join_off": this.set("join_off", on); this.note(on ? "Closed new accounts" : "Opened new accounts"); return {}
       case "ai_told": this.set("ai_told", on ? now() : 0); this.note(on ? "Said that the data protection commissioner was told about AI" : "Closed AI for other members"); return {}
       case "ai_off": this.set("ai_off", on); this.note(on ? "Switched AI off for everybody" : "Switched AI on again"); return {}
@@ -631,12 +661,13 @@ export class Hub extends DurableObject<Env> {
       case "/api/me": try { return send(200, { me: this.me(this.who(a)) }) } catch (e) { if (e instanceof Refuse) return send(200, { me: null }); throw e }
       case "/api/username": { const p = this.who(a), n = (a.q.get("u") ?? "").replace(/^@+/, ""); this.limit("name:" + p.id, 80, 600); const why = this.nameProblem(n, p.id); return send(200, { ok: !why, why }) }
       case "/api/data": { const p = this.who(a, true), q = a.q.get("today") ?? "", t = num(this.today()); return send(200, await this.member(p.id).data(/^\d{4}-\d\d-\d\d$/.test(q) && Math.abs(num(q) - t) <= 1 ? q : iso(t), !!p.ai && this.aiFor(p))) }
+      case "/api/invites": return send(200, this.invites(this.who(a)))
       case "/api/tracker": return send(200, { link: await this.member(this.who(a, true).id).link() })
       case "/api/fresh": { const p = this.who(a, true); if (p.watch && !p.watch_bad) this.ctx.waitUntil(this.follow(p.id, 900)) }      // somebody opened the app: look for this morning's data
         return send(200, { ...(await this.member(this.who(a, true).id).fresh()), notice: this.setting("notice") || "", version: VERSION })      // a tiny question the open app asks every 5 minutes
       case "/api/export": {
         const p = this.who(a), health = p.health_at ? JSON.parse(await this.member(p.id).export()) : { days: [], workouts: [], weights: [], drinks: [], insights: [], coachChat: [], settings: {} }
-        return send(200, JSON.stringify({ app: APP, exported: new Date().toISOString(), account: { email: p.email, name: p.name, dob: p.dob, username: p.username, created: p.created, emailConfirmed: p.email_at, twoStepLogin: !!p.two, consentHealth: p.health_at, consentAi: !!p.ai, consentAiChanged: p.ai_at, consentAiWeight: !!p.ai_weight, consentAiWeightChanged: p.ai_weight_at, consentAiPatterns: !!p.ai_patterns, consentAiPatternsChanged: p.ai_patterns_at, privacyPolicy: p.policy, privacyPolicyConfirmed: p.policy_at, inviteCode: p.invite, daysUsed: this.db.rows("SELECT day FROM active WHERE person=? ORDER BY day", p.id).map((r) => r.day) }, ...health }, null, 1), file("panafit-data.json"))
+        return send(200, JSON.stringify({ app: APP, exported: new Date().toISOString(), account: { email: p.email, name: p.name, dob: p.dob, username: p.username, created: p.created, emailConfirmed: p.email_at, twoStepLogin: !!p.two, consentHealth: p.health_at, consentAi: !!p.ai, consentAiChanged: p.ai_at, consentAiWeight: !!p.ai_weight, consentAiWeightChanged: p.ai_weight_at, consentAiPatterns: !!p.ai_patterns, consentAiPatternsChanged: p.ai_patterns_at, privacyPolicy: p.policy, privacyPolicyConfirmed: p.policy_at, inviteCode: p.invite, invitesMade: this.db.rows("SELECT created,expires,used FROM invite_code WHERE maker=? ORDER BY created", p.id).map((c) => ({ made: c.created, until: c.expires, used: !!c.used })), daysUsed: this.db.rows("SELECT day FROM active WHERE person=? ORDER BY day", p.id).map((r) => r.day) }, ...health }, null, 1), file("panafit-data.json"))
       }
       case "/api/admin": this.admin(a); return send(200, await this.view())
       case "/api/admin/models": this.admin(a); return send(200, { models: await this.models() })
@@ -696,6 +727,7 @@ export class Hub extends DurableObject<Env> {
         this.db.run("UPDATE person SET password=? WHERE id=?", scramble(goodPassword(j.new, p.email)), p.id); this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, this.token(req))
         return send(200, OK)
       case "/api/two": { const r = this.two(p, j, this.token(req)); return send(200, { ...r, me: this.me(this.person(p.id)!) }) }
+      case "/api/invites": this.invite(p, j); return send(200, { ...this.invites(p), me: this.me(p) })
       case "/api/email":                                              // members from before emails were on, and the owner
         if (!this.mailing() || p.email_at) break
         if (j.pin === undefined) { await this.sendPin(a, p.email); return send(200, OK) }

@@ -6,7 +6,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 |---|---|---|
 | Online | Website and app run at Cloudflare, and the first account works. | 3 of 5 |
 | First tracker | A member connects a tracker, and new data arrives by itself. | 3 of 9 |
-| Closed beta | 25 people use it, and what they say decides what comes next. | 9 of 11 |
+| Closed beta | 25 people use it, and what they say decides what comes next. | 10 of 12 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
@@ -49,5 +49,6 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] The administration page has its own version and changelog
 - [x] Pages for PanaLabs and PanaFit
 - [x] A public page about security and data protection, for members and for the companies behind the trackers
+- [x] Members can invite friends with personal links
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

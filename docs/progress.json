@@ -141,6 +141,12 @@
    "title": "Repair the small things found while testing the live app"
   },
   {
+   "id": "invites",
+   "goal": "beta",
+   "state": "done",
+   "title": "Members can invite friends with personal links"
+  },
+  {
    "id": "outside",
    "goal": "beta",
    "state": "later",

@@ -14,7 +14,7 @@ export type Stats = {
   server: { n: number; bad: number; slow: number; phone: number; ms: number }; size: { d: string; n: number }[]
 }
 const OPENED: Record<string, string> = { today: "Today", workouts: "Workouts", workout: "One workout", goals: "Goals", coach: "Coach", insights: "Insights", insight: "One insight", plan: "Plan", build: "Build a plan", ready: "Training readiness", health: "Health Score", steps: "Steps", calories: "Calories", hrv: "HRV", stress: "Stress", battery: "Body energy", sleep: "Sleep", weight: "Weight", habits: "Drinks and nicotine", settings: "Settings", news: "What's new" }
-const DID: Record<string, string> = { question: "Asked the coach", newplan: "Had a plan written", plan: "Saved a plan", sleep: "Typed in a night", weight: "Typed in a weight", habit: "Logged a drink or nicotine", goals: "Changed goals", layout: "Rearranged Today" }
+const DID: Record<string, string> = { question: "Asked the coach", newplan: "Had a plan written", plan: "Saved a plan", sleep: "Typed in a night", weight: "Typed in a weight", habit: "Logged a drink or nicotine", goals: "Changed goals", layout: "Rearranged Today", invite: "Made an invite" }
 const KIND: Record<string, string> = { coach: "Coach chat", plan: "Training plans", insights: "Sunday insights", check: "Sunday plan check", patterns: "Pattern search" }
 const short = (d: string) => new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 const usd = (n: number) => (n > 0 && n < 0.01 ? "under $0.01" : "$" + n.toFixed(2))

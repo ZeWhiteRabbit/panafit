@@ -2,6 +2,13 @@
 
 Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change that file, not this one.
 
+## 1.2.0 · 2026-12-26
+**Members invite members**
+
+- Choose how many people each member can invite, from none to 10. You find it under Invites
+- See which member invited whom, in the list under Invites and in the members table
+- The statistics count everybody who came through a member in one line
+
 ## 1.1.0 · 2026-12-26
 **A second step for the owner**
 

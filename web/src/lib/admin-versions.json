@@ -1,5 +1,15 @@
 [
  {
+  "version": "1.2.0",
+  "date": "2026-12-26",
+  "title": "Members invite members",
+  "new": [
+   "Choose how many people each member can invite, from none to 10. You find it under Invites",
+   "See which member invited whom, in the list under Invites and in the members table",
+   "The statistics count everybody who came through a member in one line"
+  ]
+ },
+ {
   "version": "1.1.0",
   "date": "2026-12-26",
   "title": "A second step for the owner",

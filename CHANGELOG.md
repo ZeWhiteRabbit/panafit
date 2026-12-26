@@ -2,6 +2,14 @@
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
+## 0.19.0 · 2026-12-26
+**Bring a friend**
+
+- Invite friends to the beta: Settings, Invite friends. You get 3 personal links, each for one person and 14 days
+- If nobody uses a link, you get the invite back. You can also cancel it
+- The welcome page says when an invite is filled in
+- The privacy policy and the terms say how invites work, so you confirm them once more
+
 ## 0.18.0 · 2026-12-26
 **Safer login, clearer rules**
 

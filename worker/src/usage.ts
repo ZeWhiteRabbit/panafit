@@ -8,7 +8,8 @@ import { day as num, iso, middle, round } from "./num"
  *  least FEW members used the app in that time: below that, a total would say what one person does. */
 const FEW = 3, KEEP_ACTIVE = 90, KEEP_TOTAL = 365
 export const SCREENS = ["today", "workouts", "workout", "goals", "coach", "insights", "insight", "plan", "build", "ready", "health", "steps", "calories", "hrv", "stress", "battery", "sleep", "weight", "habits", "settings", "news"]
-const DID = ["question", "newplan", "plan", "sleep", "weight", "habit", "goals", "layout"]
+const DID = ["question", "newplan", "plan", "sleep", "weight", "habit", "goals", "layout", "invite"]
+const FROM = "Invited by members"
 export const AI = ["coach", "plan", "insights", "check", "patterns"] as const
 /** Dollars for a million tokens, read and written: platform.claude.com/docs/en/about-claude/pricing on 26 December 2026 */
 export const PRICES: Record<string, [number, number]> = { "claude-fable-5-2": [8, 40], "claude-opus-5-6": [4, 20], "claude-opus-5-5": [4, 20], "claude-sonnet-5-6": [2, 10], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5] }
@@ -59,10 +60,10 @@ export class Usage {
       before = m
       return { k, n: m, lost, time: middle(times) }
     })
-    const alias = new Map(this.db.rows("SELECT code,label FROM invite_code").map((r) => [r.code, r.label || r.code])), codes = new Map<string | null, { t: string; n: number; done: number; active: number }>()
+    const alias = new Map(this.db.rows("SELECT code,label,maker FROM invite_code").map((r) => [r.code, r.maker === null ? r.label || r.code : FROM])), codes = new Map<string | null, { t: string; n: number; done: number; active: number }>()
     for (const r of who) {
-      const c = codes.get(r.invite) ?? { t: alias.get(r.invite) ?? r.invite ?? "?", n: 0, done: 0, active: 0 }
-      c.n++; c.done += r.done_at ? 1 : 0; c.active += active.has(r.id) ? 1 : 0; codes.set(r.invite, c)
+      const t = alias.get(r.invite) ?? r.invite ?? "?", k = t === FROM ? FROM : r.invite, c = codes.get(k) ?? { t, n: 0, done: 0, active: 0 }
+      c.n++; c.done += r.done_at ? 1 : 0; c.active += active.has(r.id) ? 1 : 0; codes.set(k, c)
     }
     return { steps, time: middle(done.map((r) => r.done_at! - r.created!)), right: n("on:right"), wrong: n("on:wrong"), deleted: n("on:deleted"), ai: done.length >= FEW ? [done.filter((r) => r.ai).length, done.length] : null, codes: [...codes.values()].sort((a, b) => b.n - a.n) }
   }

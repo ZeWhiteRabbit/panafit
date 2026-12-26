@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Ban, ChevronRight, Dumbbell, FileUp, KeyRound, LayoutGrid, PartyPopper, Pencil, Ruler, ShieldCheck, Sparkles, SunMoon, Target, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
+import { Ban, Check, ChevronRight, Dumbbell, FileUp, KeyRound, LayoutGrid, PartyPopper, Pencil, Ruler, Send, ShieldCheck, Sparkles, SunMoon, Target, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
 import { Card, H2, Page, Quiet } from "@/components/kit"
 import { Dot, Switch } from "@/components/arrange"
 import { last } from "@/lib/body"
@@ -10,7 +10,7 @@ import { SportPicker } from "@/components/sport-picker"
 import { Button } from "@/components/ui/button"
 import { Field, Input, NativeSelect } from "@/components/ui/field"
 import { Sheet } from "@/components/ui/drawer"
-import { APP, call, demo, setMe, useMe } from "@/lib/account"
+import { APP, call, demo, say, setMe, useMe } from "@/lib/account"
 import { goalKeys, load, save, useStore } from "@/lib/store"
 import { SOURCE, VERSION, VERSIONS, readNews, unread } from "@/lib/news"
 import { longDate, parseDay } from "@/lib/utils"
@@ -39,6 +39,9 @@ export function Profile() {
         <Line icon={SunMoon} color="var(--primary)" title="Appearance" sub="Auto follows your phone"><Choice label="Appearance" className="grid grid-cols-3 gap-2 [&>button]:px-1" value={st.theme || "auto"} onChange={(v) => save("theme", v === "auto" ? "" : v)} options={[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]} /></Line>
         <Line href="#set-news" icon={PartyPopper} color="var(--primary)" title="What's new" sub={`Version ${VERSION}`} badge={unread() ? "New" : ""} />
       </Group>
+      {m.invites != null && <Group title="The beta">
+        <Line href="#set-invite" icon={Send} color="var(--primary)" title="Invite friends" sub={m.invites ? `${m.invites} ${m.invites === 1 ? "invite" : "invites"} left` : "See your invites"} />
+      </Group>}
       <Group title="Connections">
         <Line href="#tracker" icon={WatchIcon} color="var(--primary)" title="Trackers and health services" sub={m.trackerBad ? "Garmin needs a new key" : m.watch ? "Garmin is connected" : "Not connected yet"} />
         <Line href="#set-coach" icon={Sparkles} color="var(--primary)" title="AI coach" sub={!m.ai ? "Off" : m.aiWeight ? "On, knows your weight goal" : "On"} />
@@ -148,7 +151,33 @@ function PrivacyPage() {
     </Page>
   )
 }
-export const SettingsPage = ({ id }: { id: string }) => (id === "training" ? <Training /> : id === "body" ? <BodyPage /> : id === "coach" ? <CoachPage /> : id === "news" ? <News /> : id === "login" ? <LoginPage /> : id === "privacy" ? <PrivacyPage /> : id === "today" ? <TodayEdit back={up} /> : id === "goals" ? <GoalsEdit back={up} /> : <Profile />)
+type Invite = { used?: boolean; code?: string; made: number; until?: number }
+const dayOf = (t: number) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" })
+const ORIGIN = demo ? "https://panafit.panalabs.xyz" : location.origin
+/** Personal links to pass on. The member sends them, so PanaFit never asks for the address of somebody who is not a member. */
+function InvitePage() {
+  const [d, setD] = React.useState<{ most: number; left: number; days: number; closed: string; list: Invite[] } | null>(null), [told, setTold] = React.useState(""), [drop, setDrop] = React.useState<Invite | null>(null), s = useSend()
+  React.useEffect(() => { call("/api/invites").then(setD).catch((e) => s.setErr(say(e))) }, [])
+  const link = (x: Invite) => `${ORIGIN}/#invite-${x.code}`, open = d?.list.filter((x) => !x.used) ?? [], used = d?.list.filter((x) => x.used) ?? []
+  const text = (x: Invite) => `Try ${APP} with me: it turns the data of a fitness tracker into a plan for the day. It is free and in a closed beta. This link is only for you, and works until ${dayOf(x.until!)}:`
+  const copy = async (x: Invite) => { try { await navigator.clipboard.writeText(link(x)); setTold("Link copied") } catch { setTold(`Copying did not work here. The code is ${x.code}`) } }
+  const share = async (x: Invite) => { if (!navigator.share) return copy(x); try { await navigator.share({ text: text(x), url: link(x) }) } catch (e) { if ((e as Error).name !== "AbortError") await copy(x) } }
+  return (
+    <Page title="Invite friends" sub={`${APP} is in a closed beta. You decide who gets one of your places.`} back={up}>
+      {d && <Card><div className="flex items-baseline gap-2"><span className="text-[40px] leading-none font-semibold">{d.left}</span><span className="text-muted-foreground">of {d.most} {d.most === 1 ? "invite" : "invites"} left</span></div>
+        {d.closed ? <p>{d.closed === "full" ? "The beta is full at the moment. Try again later." : `${APP} is not taking new members at the moment.`}</p> : !d.most ? <p>Members cannot invite at the moment.</p> : !d.left ? <p>{open.length ? "All your invites are out. If a link is not used, you get it back." : "You used all your invites. Thank you!"}</p> : null}
+        {!d.closed && d.left > 0 && <Button disabled={s.busy} onClick={() => s.send(async () => { setTold(""); setD(await call("/api/invites", { make: true })) })}>Create an invite link</Button>}</Card>}
+      <Err>{s.err}</Err><p role="status" className="px-1.5 text-[15px] font-semibold empty:hidden">{told}</p>
+      {open.map((x) => <Card key={x.code}><div><H2>Ready to send</H2><p className="mt-1 text-[15px] wrap-anywhere text-muted-foreground">{link(x)}</p><Quiet className="mt-1">For one person, until {dayOf(x.until!)}</Quiet></div>
+        <div className="grid grid-cols-2 gap-3"><Button aria-label={`Share the link ${x.code}`} onClick={() => share(x)}>Share</Button><Button variant="secondary" aria-label={`Copy the link ${x.code}`} onClick={() => copy(x)}>Copy link</Button></div>
+        <button type="button" className="min-h-11 w-fit font-semibold text-link" aria-label={`Cancel the invite ${x.code}`} onClick={() => setDrop(x)}>Cancel this invite</button></Card>)}
+      {used.length > 0 && <Card className="gap-2"><H2>Used</H2><ul className="grid gap-2">{used.map((x, i) => <li key={i} className="flex items-center gap-2.5"><Check aria-hidden className="size-5 shrink-0 text-link" />Invite from {dayOf(x.made)}</li>)}</ul></Card>}
+      <Card className="gap-2.5"><H2>Good to know</H2><ul className="grid list-disc gap-1.5 pl-5 text-[15px]">{[`A link works once, for ${d?.days ?? 14} days. If nobody uses it, you get the invite back.`, "Send it only to adults you know. Do not post it in public.", "A link does not hold a place. When the beta is full, your friend has to wait.", "You see that a link was used, not by whom. Neither of you sees the other's data.", `${APP} notes who invited whom, and the owner can see it.`].map((x) => <li key={x}>{x}</li>)}</ul></Card>
+      <Sheet open={!!drop} onClose={() => setDrop(null)} title="Cancel this invite?">{drop && <div className="grid gap-4"><p>The link stops working at once, and you get the invite back.</p><Err>{s.err}</Err><Button disabled={s.busy} onClick={() => s.send(async () => { setD(await call("/api/invites", { drop: drop.code })); setTold("The invite is cancelled"); setDrop(null) })}>Cancel the invite</Button><Button variant="secondary" onClick={() => setDrop(null)}>Keep it</Button></div>}</Sheet>
+    </Page>
+  )
+}
+export const SettingsPage = ({ id }: { id: string }) => (id === "invite" ? <InvitePage /> : id === "training" ? <Training /> : id === "body" ? <BodyPage /> : id === "coach" ? <CoachPage /> : id === "news" ? <News /> : id === "login" ? <LoginPage /> : id === "privacy" ? <PrivacyPage /> : id === "today" ? <TodayEdit back={up} /> : id === "goals" ? <GoalsEdit back={up} /> : <Profile />)
 function Details({ close }: { close: () => void }) {
   const p = useProfile(useMe()!)
   return <form className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); p.save(close) }}>{p.fields}<Err>{p.err}</Err><Button type="submit" disabled={p.busy}>Save</Button></form>

@@ -74,7 +74,7 @@ function Welcome() {
       <div className="flex items-center gap-2.5"><Mark size={40} /><span className="text-[24px] font-semibold tracking-[-0.3px]">{APP}</span></div>
       <div className="grid grow content-center"><Peek /></div>
       <div className="text-center"><h1 className="text-[32px] leading-[1.12] text-balance">Your tracker data, turned into a plan</h1><p className="mt-2.5 text-base">See how you are doing, and what to do next.</p></div>
-      <div className="mx-auto grid w-full max-w-[400px] gap-3"><a href="#create" className={cn(b, "bg-white text-[#3d23c4]")}>Create account</a><a href="#login" className={cn(b, "bg-[#4429cf] text-white")}>Log in</a><p className="mt-0.5 text-center text-sm leading-relaxed">Private beta, by invitation<br />Your data is private and stored in the EU<br /><a href={SOURCE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open source, on GitHub</a></p></div>
+      <div className="mx-auto grid w-full max-w-[400px] gap-3">{mail.invite && <p role="status" className="flex items-center justify-center gap-2 font-semibold"><Check aria-hidden className="size-5" />You are invited. Your code is filled in</p>}<a href="#create" className={cn(b, "bg-white text-[#3d23c4]")}>Create account</a><a href="#login" className={cn(b, "bg-[#4429cf] text-white")}>Log in</a><p className="mt-0.5 text-center text-sm leading-relaxed">Private beta, by invitation<br />Your data is private and stored in the EU<br /><a href={SOURCE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open source, on GitHub</a></p></div>
     </main>
   )
 }
@@ -378,7 +378,7 @@ const START: Record<Me["step"], string> = { policy: "policy", about: "about", co
 export function Setup() {
   const m = useMe(), [h, setH] = React.useState(location.hash.slice(1))
   React.useEffect(() => { const f = () => setH(location.hash.slice(1)); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f) }, [])
-  React.useEffect(() => { const x = /^invite-([\w-]+)$/.exec(h); if (x) { mail.invite = x[1].toUpperCase().replace(/^(.{4})-?(.{4})$/, "$1-$2"); history.replaceState(null, "", "#welcome") }
+  React.useEffect(() => { const x = /^invite-([\w-]+)$/.exec(h); if (x) { mail.invite = x[1].toUpperCase().replace(/^(.{4})-?(.{4})$/, "$1-$2"); history.replaceState(null, "", "#welcome"); setH("welcome") }
     const y = /^reset-([\w-]+)$/.exec(h); if (y) { mail.reset = y[1].toUpperCase(); history.replaceState(null, "", "#reset"); setH("reset") } }, [h])
   if (!m) return h === "create" ? <Create /> : h === "code" ? (mail.to && mail.ask ? <MailCode /> : <Create />) : h === "password" ? (mail.to && mail.invite && (mail.pin || !mail.ask) ? <Password /> : <Create />) : h === "login" ? <Login /> : h === "forgot" ? <Forgot /> : h === "reset" ? <Reset key={mail.reset} /> : /^reset-/.test(h) ? null : <Welcome />
   const i = ORDER.indexOf(h), at = i >= 0 && i <= MAX[m.step] ? h : START[m.step]

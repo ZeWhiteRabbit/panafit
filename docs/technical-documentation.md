@@ -1,6 +1,6 @@
 # PanaFit: technical documentation
 
-For people who want to understand, change or run PanaFit. It describes version 0.18.0.
+For people who want to understand, change or run PanaFit. It describes version 0.19.0.
 
 ## Overview
 
@@ -129,6 +129,7 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 
 - **Passwords** are stored with scrypt (N 2^15, r 8, p 3) and a salt of their own. Hashes from before 0.18.0 are renewed at the next login. Going back to 0.17.0 would lock out everybody whose hash was renewed. Very common passwords are refused. A login takes equally long for an address that does not exist.
 - **The second step** is a code from an authenticator app (RFC 6238), in `worker/src/two.ts`. Its secret is encrypted, each code works once, and there are 8 recovery codes. A link for a new password does not get around it. The owner can switch it off for a member who lost their phone, and a new `OWNER_CODE` does that for the owner.
+- **Invites.** A code of the owner works for any number of people until it is disabled. A member gets personal links (3, or the number the owner sets), each for one person and 14 days. They are in the same table, `invite_code`, with the member in `maker`. A link stops working when it is used, when its maker is paused or leaves, and when the owner sets the number to none. Members never enter the address of a friend, and they see only that a link was used, not by whom.
 - **Unused accounts** are deleted after two years, a month after a warning. That happens only while emails are on.
 - **Sessions** are random tokens in a cookie that scripts cannot read (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`). Only a keyed hash is stored.
 - **Requests that change something** must come from the app's own address and be JSON.
@@ -159,6 +160,7 @@ All answers are JSON. Errors are `{ "error": "a sentence for the person" }`. The
 | `POST /api/coach`, `chat`, `GET /api/job/<id>` | The coach, and its answer while it is written |
 | `/api/admin`, `/api/admin/...` | The administration page, for the owner only |
 | `GET`, `POST /api/tracker` | The connected tracker: connect, sync now, disconnect |
+| `GET`, `POST /api/invites` | The personal invites of a member: list, make, cancel |
 | `POST /api/oops` | A fault on somebody's phone, without what was on the screen |
 | `GET /health` | `{ ok, version, admin }`: the numbers of the app and of the administration page |
 
