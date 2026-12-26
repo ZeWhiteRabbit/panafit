@@ -43,6 +43,19 @@ class U:
 PW='seven green boats'
 def first():return box.CODE
 def J(e,inv,**k):return {'email':e,'invite':inv,'password':PW,'policy':True,'remember':True,**k}
+def ask(who,body):
+    """Asks the coach. While the last answer is still being written, the app says so (429), and the test waits like a person would."""
+    for _ in range(100):
+        r=who('/api/coach',body)
+        if r[0]!=429:return r
+        time.sleep(.1)
+    raise SystemExit('the coach never finished')
+def answer(who,j):
+    for _ in range(100):
+        r=who('/api/job/'+j)
+        if r[1].get('done') or r[0]!=200:return r
+        time.sleep(.1)
+    raise SystemExit('the answer never came')
 ok=[0,0]
 def T(name,cond,info=''):
     ok[not cond]+=1
@@ -107,10 +120,10 @@ try:
     r=alex('/api/import',{'days':D(5000),'acts':[{'id':77,'date':today.isoformat()+'T08:00:00','type':'running','title':'Alex run','min':30,'km':5,'cal':300,'hr':150,'max':170}],'last':True})
     A,Dd=alex('/api/data')[1],dana('/api/data')[1];T('own workouts only',[a['title'] for a in A['acts']]==['Alex run'] and [a['title'] for a in Dd['acts']]==['Dana walk']);T('own days only',A['days'][-1]['steps']==5000 and Dd['days'][-1]['steps']==11000)
     T('own notes only','secret-dana' not in json.dumps(A) and 'secret-alex' not in json.dumps(Dd));T('own export only','Dana' not in json.dumps(alex('/api/export')[1]) and 'dana@' in json.dumps(dana('/api/export')[1]))
-    j=dana('/api/coach',{'prompt':'secret question'});T('job',j[0]==202,j);T('other cannot read job',alex('/api/job/'+j[1]['job'])[0]==404);time.sleep(.5);T('own job',dana('/api/job/'+j[1]['job'])[1].get('text')=='Easy walk today.')
+    j=dana('/api/coach',{'prompt':'secret question'});T('job',j[0]==202,j);T('other cannot read job',alex('/api/job/'+j[1]['job'])[0]==404);T('own job',answer(dana,j[1]['job'])[1].get('text')=='Easy walk today.')
     T('system prompt',all('Help only with' in q['system'] for q in seen))
-    for i in range(6):r=dana('/api/coach',{'prompt':'q'});time.sleep(.3)
-    r=dana('/api/job/'+r[1]['job']);T('daily AI limit','limit' in r[1].get('error',''),r)
+    for i in range(6):r=ask(dana,{'prompt':'q'})
+    r=answer(dana,r[1]['job']);T('daily AI limit','limit' in r[1].get('error',''),r)
     T('other person not limited',alex('/api/coach',{'prompt':'q'})[0]==202)
     f0=dana('/api/fresh')[1];T('fresh',f0['synced'] and abs(f0['synced']-time.time())<60,f0);T('data has time of update',dana('/api/data')[1]['synced']==f0['synced']);T('fresh needs sign-in',U()('/api/fresh')[0]==401)
     T('profile settings kept',dana('/api/state',{'theme':'dark','maxhr':181,'ready':{'d':'x'}})[0]==200 and dana('/api/data')[1]['state']['maxhr']==181 and 'maxhr' not in alex('/api/data')[1]['state'])
@@ -140,7 +153,7 @@ try:
     dana('/api/state',{'height':170,'weightGoal':{'kg':68,'from':71.3,'d':dstr}});T('never sent to AI by the server',not any('71.3' in json.dumps(q) for q in seen))
     # what reaches the AI does not say who it is
     def sent(who,q):
-        k=len(seen);r=who('/api/coach',{'prompt':q})
+        k=len(seen);r=ask(who,{'prompt':q})
         for _ in range(60):
             if len(seen)>k:return json.dumps(seen[-1],ensure_ascii=False)
             time.sleep(.05)
@@ -151,10 +164,10 @@ try:
     T('data survives',all(x in s_ for x in ('10 000 steps','2026-12-25','0.0021','in May','Monday','QUESTION')),s_)
     T('no id or address goes along',set(seen[-1])=={'model','max_tokens','system','messages','stream'},seen[-1].keys())
     T('weight needs its own yes',k9('/api/coach',{'prompt':'{"bodyWeight":{"nowKg":70}}'})[0]==403 and k9('/api/me')[1]['me']['aiWeight'] is False)
-    time.sleep(.4);T('weight allowed',k9('/api/consent',{'aiWeight':True})[1]['me']['aiWeight'] is True and '"nowKg' in sent(k9,'{"bodyWeight":{"nowKg":70}}').replace('\\',''))
+    T('weight allowed',k9('/api/consent',{'aiWeight':True})[1]['me']['aiWeight'] is True and '"nowKg' in sent(k9,'{"bodyWeight":{"nowKg":70}}').replace('\\',''))
     # answers while they are written, and a chat that is remembered
     def job(who,q,**k):
-        time.sleep(.3);r=who('/api/coach',{'prompt':'DATA: {} QUESTION: '+q,**k});parts=[]
+        r=ask(who,{'prompt':'DATA: {} QUESTION: '+q,**k});parts=[]
         for _ in range(200):
             x=who('/api/job/'+r[1]['job'])[1]
             if x['done']:return parts,x
