@@ -83,13 +83,19 @@ This is the best place to start. A source turns something foreign into the days,
 
 The first one works: the owner's own Garmin, in `worker/src/trackers.ts`. It uses Garmin's Personal API and a key that Garmin gives everybody for their own data. Garmin allows that key only for one's own use, so the Hub accepts it from the owner and refuses it from members. Whoever runs their own copy can use their own key there.
 
-**Fitbit and Galaxy** share one connection, the Google Health API (`google()` in `worker/src/trackers.ts`). Fitbit and Pixel Watch keep their data at Google. Samsung offers no address on the internet: a Galaxy Watch reaches PanaFit when its owner lets Samsung Health share with the Google Health app through Health Connect. Samsung does not pass on HRV and resting heart rate this way.
+**Trackers with a login** are in `LOGINS` in `worker/src/trackers.ts`: Fitbit and Galaxy (Google Health API), Polar (AccessLink) and Withings (Public API). To add one, write how to ask, take, leave and read, and give it a group in `GROUPS`. The page, the switch and the way back need no change, except for the words in `HOW` in `web/src/screens/setup.tsx`.
 
-1. `POST /api/tracker` with `{"service":"fitbit"}` or `"galaxy"` returns the address at Google (`go`). It asks for reading only, with PKCE. The `state` is encrypted, names the person, and is valid for 15 minutes.
-2. Google sends the person to `/api/tracker/back`. Only the person who left may come back. The Hub gets a lasting access, tries it once, encrypts it and starts the first sync. Any problem ends on `#tracker-no-…`, where the app says it in plain words.
-3. The access goes back to Google when somebody disconnects, takes back their permission or deletes their account.
+1. `POST /api/tracker` with `{"service":"fitbit"}` or `"galaxy"` returns the address of the login (`go`). It asks for reading only, at Google with PKCE. The `state` is encrypted, names the person, and is valid for 15 minutes.
+2. The company sends the person to `/api/tracker/back`. Only the person who left may come back. The Hub gets a lasting access, encrypts it and starts the first sync. Any problem ends on `#tracker-no-…`, where the app says it in plain words.
+3. The access goes back to the company when somebody disconnects, takes back their permission or deletes their account.
 
-It needs `GOOGLE_ID` and `GOOGLE_SECRET` in Cloudflare and the switch "Fitbit and Galaxy" on the administration page. The status at Google has to be "In production", because access given in "Testing" ends after 7 days. Up to 100 people can connect without a review by Google.
+Each group needs two secrets in Cloudflare, for example `POLAR_ID` and `POLAR_SECRET`, and its switch on the administration page.
+
+- **Fitbit and Galaxy** share one connection, the Google Health API (`google()` in `worker/src/trackers.ts`). Fitbit and Pixel Watch keep their data at Google. Samsung offers no address on the internet: a Galaxy Watch reaches PanaFit when its owner lets Samsung Health share with the Google Health app through Health Connect. Samsung does not pass on HRV and resting heart rate this way.
+- **Polar** gives one year of days, and the last 28 days of nights and workouts. The access lasts until it is taken back.
+- **Withings** gives a new lasting access at every refresh, so the Member returns it and the Hub stores it (`rekey`). Withings forbids that its data goes to an AI. `person.ai_shut` holds the name of such a service, and `aiFor` in `worker/src/hub.ts` then refuses everything. It is empty again when the health data is deleted. Withings allows 10 people before a review, and the Hub stops there.
+
+For Google, the status has to be "In production", because access given in "Testing" ends after 7 days. Up to 100 people can connect without a review by Google.
 
 1. The Hub encrypts the access (AES-256-GCM, with a key made from its own secret) and hands it to the member's database, table `link`. Neither database is enough to read it.
 2. `Member.sync` reads the last week once an hour, and when somebody opens the app. The first time it also loads the history, newest first, up to three empty months.
@@ -189,7 +195,7 @@ In `worker/wrangler.jsonc`:
 | `JURISDICTION` | `eu`. Never change it on a running app: it would open new, empty databases |
 | `MAIL_FROM`, `MAIL_HELP` | Sender of emails, and the address for help |
 
-Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 letters or digits, works once) and, if you like, `ANTHROPIC_API_KEY`, and `GOOGLE_ID` with `GOOGLE_SECRET` for Fitbit and Galaxy.
+Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 letters or digits, works once) and, if you like, `ANTHROPIC_API_KEY`, and the names and passwords for trackers with a login (`GOOGLE_`, `POLAR_` and `WITHINGS_`, each with `ID` and `SECRET`).
 
 ## Tests
 
@@ -204,6 +210,7 @@ Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 le
 | `owner.py` | The administration page, the key and the models |
 | `tracker.py` | A connected tracker, against a stand-in for Garmin |
 | `google.py` | Fitbit and Galaxy, against a stand-in for Google |
+| `logins.py` | Polar and Withings, against stand-ins |
 | `weekly.py`, `same.py` | A year of Sundays, and both versions of the insights |
 | `health.py`, `drinks.py`, `sports.py` | Scores, drinks and sports |
 | `demo.py`, `ui.py`, `ui*.py`, `wt.py`, `stale.py`, `anon.py` | The app in a browser |

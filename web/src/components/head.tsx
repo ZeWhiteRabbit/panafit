@@ -33,7 +33,7 @@ export function useBar(ref: React.RefObject<HTMLElement | null>, on: unknown) {
 /** Services like Garmin ask that their name stands right below the title wherever their data, or something made from it, is shown. */
 export function From({ className }: { className?: string }) {
   const { from } = useStore()
-  return from.length ? <span className={cn("block text-[14px] leading-snug", className)}>With data from {from.join(" and ")}</span> : null
+  return from.length ? <span className={cn("block text-[14px] leading-snug", className)}>With data from {from.join(", ").replace(/, ([^,]*)$/, " and $1")}</span> : null
 }
 export const Note = React.createContext("")                                 // what the server has to say, on top of every page
 

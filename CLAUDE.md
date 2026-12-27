@@ -31,6 +31,7 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 - News by email goes only to members who asked for it, and every such email can be stopped with a click. Emails hold no pictures and nothing that reports back.
 - A change to what is stored or sent changes `web/src/privacy.html` and `POLICY` in `worker/src/env.ts`, and also `trust.py` in `panafit-website` and the data protection file (a private Claude document of the owner).
 - The privacy policy and the terms speak as PanaFit: "we". The owner's name stands there once, because the GDPR asks who is responsible.
+- Data from a service that forbids AI (Withings) is never sent to Anthropic, whatever the member chose. `ai` in `LOGINS` and `person.ai_shut` decide that.
 - AI for other members stays off until the owner says on the administration page that the commissioner in Cyprus was told about the transfer (Law 125(I)/2018, section 17). `aiFor` in `worker/src/hub.ts` decides that.
 
 ## Words

@@ -325,17 +325,24 @@ export function AddData({ done }: { done?: () => void }) {
   )
 }
 type Link = { service: string; last: number; back: string; done: boolean; bad: boolean; busy: boolean; next?: number } | null
-/** What the server says when somebody comes back from Google without a connection. */
+/** What the server says when somebody comes back from the login at their tracker's company without a connection. */
 const NOT: Record<string, string> = {
-  denied: "Nothing was connected, because you said no at Google. You can try again at any time.", late: "That took too long, or it started in another window. Try again.",
-  login: "Log in here first, then connect. On an iPhone, do it in Safari and not from the home screen.", scope: "Google was not allowed to share your activity, so nothing is connected. Try again, and tick every box.",
-  account: "This Google account has no health data yet. Open the Google Health app, log in with the same account, and try again.", down: "Google could not be reached, or did not accept the connection. Try again in a few minutes.",
+  denied: "Nothing was connected, because you said no. You can try again at any time.", late: "That took too long, or it started in another window. Try again.",
+  login: "Log in here first, then connect. On an iPhone, do it in Safari and not from the home screen.", scope: "PanaFit was not allowed to read your activity, so nothing is connected. Try again, and allow everything on the list.",
+  account: "This account has no health data for us yet. Open your tracker's phone app, log in with the same account, accept its consents, and try again.", down: "The other side could not be reached, or did not accept the connection. Try again in a few minutes.",
+  full: "All places for this tracker are taken at the moment. Write to us, and we ask for more.",
 }
 const Steps = ({ list }: { list: string[] }) => <ol className="grid gap-3.5">{list.map((t, i) => <li key={i} className="flex gap-3.5"><span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[15px] font-semibold text-secondary-foreground">{i + 1}</span><span className="pt-0.5">{t}</span></li>)}</ol>
 const Warn = ({ children }: { children: React.ReactNode }) => <p role="alert" className="rounded-2xl bg-alert px-4 py-3 text-[15px]">{children}</p>
-const HOW: Record<string, string[]> = {
-  fitbit: ["Open the Google Health app (it was called Fitbit) and check that your tracker syncs there", "Tap the button below and choose the same Google account", "Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit", "Tick every box, so that sleep and heart rate come too"],
-  galaxy: ["Get the free Google Health app on your Android phone and log in with your Google account", "In Samsung Health, open Settings and turn on both: the consent to process health and wellness data, and Health Connect", "In the Google Health app, connect Health Connect and allow it to read your data", "Tap the button below and choose the same Google account. Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit, then tick every box"],
+/** Where the login is, what to do, and what somebody should know before they say yes. */
+const HOW: Record<string, { at: string; title: string; first?: string; steps: string[]; note?: string }> = {
+  fitbit: { at: "Google", title: "Fitbit or Pixel Watch", steps: ["Open the Google Health app (it was called Fitbit) and check that your tracker syncs there", "Tap the button below and choose the same Google account", "Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit", "Tick every box, so that sleep and heart rate come too"] },
+  galaxy: { at: "Google", title: "Galaxy", first: "Samsung keeps your data on your phone. It gets here through Google's free Google Health app, so your data is then at Google too. This works with Android phones only.",
+    steps: ["Get the free Google Health app on your Android phone and log in with your Google account", "In Samsung Health, open Settings and turn on both: the consent to process health and wellness data, and Health Connect", "In the Google Health app, connect Health Connect and allow it to read your data", "Tap the button below and choose the same Google account. Google says that it has not checked this app, because PanaFit is a small beta. Open Advanced and go on to PanaFit, then tick every box"],
+    note: "Samsung does not pass on HRV and resting heart rate, so training readiness stays empty." },
+  polar: { at: "Polar", title: "Polar", steps: ["Check that your watch syncs with the Polar Flow app", "Tap the button below and log in with your Polar account", "Allow PanaFit to read your data"], note: "Polar gives us one year of days, and the last four weeks of nights and workouts." },
+  withings: { at: "Withings", title: "Withings", first: "Withings does not allow its data to go to an AI. If you connect it, the AI coach and the AI insights stay off for you. Everything else works.",
+    steps: ["Check that your watch or scale syncs with the Withings app", "Tap the button below and log in with your Withings account", "Allow everything on the list"], note: "The AI stays off as long as data from Withings is here, also after you disconnect. A Withings account made after 12 October 2026 needs a paid Withings+ plan for this." },
 }
 /** Choose a tracker, connect it, and see how it is doing. Every service in the same way. Brands are named only here, where people look for their own. */
 export function Trackers() {
@@ -349,17 +356,17 @@ export function Trackers() {
   const at = (x: number) => new Date(x * 1000).toLocaleString("en-GB", { ...(key(new Date(x * 1000)) === key(new Date()) ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" })
   const now = SERVICES.find((x) => x.id === l?.service), name = trackerName(l?.service)
   if (l && !l.bad && !again) return (
-    <Card>{returned.why === "part" && <Warn>Connected, but not every box was ticked at Google, so some numbers are missing. To add them, disconnect and connect again.</Warn>}
+    <Card>{returned.why === "part" && <Warn>Connected, but not everything was allowed, so some numbers are missing. To add them, disconnect and connect again.</Warn>}
       <div className="flex items-center gap-3"><span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-white"><WatchIcon size={20} /></span><div className="min-w-0 grow"><h2 className="text-lg">{name} is connected</h2><p role="status" className="text-[15px] text-muted-foreground">{!l.last ? l.next ? `${name} does not answer at the moment. PanaFit tries again by itself.` : "Reading your last days…" : loading ? `Up to date. Loading older days, back to ${dayMonth(parseDay(l.back))} ${l.back.slice(0, 4)}` : `Last checked ${at(l.last)}`}</p></div></div>
       <Quiet>New data arrives by itself about every hour, and when you open the app. Your watch has to sync with its phone app first.{l.service === "galaxy" && " For a Galaxy, open the Google Health app now and then too, because the data passes through it."}</Quiet><Err>{s.err}</Err>
-      {sure ? <><p className="text-[15px]">{l.service === "garmin" ? "PanaFit then forgets your key. The data you already have stays. Delete the key at Garmin too." : "PanaFit then gives its access back to Google. The data you already have stays."}</p><div className="grid grid-cols-2 gap-3"><Button disabled={s.busy} onClick={() => send({ off: true })}>Disconnect</Button><Button type="button" variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></>
+      {sure ? <><p className="text-[15px]">{l.service === "garmin" ? "PanaFit then forgets your key. The data you already have stays. Delete the key at Garmin too." : `PanaFit then gives its access back to ${HOW[l.service]?.at ?? name}. The data you already have stays.`}</p><div className="grid grid-cols-2 gap-3"><Button disabled={s.busy} onClick={() => send({ off: true })}>Disconnect</Button><Button type="button" variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></>
         : <div className="grid grid-cols-2 gap-3"><Button type="button" variant="secondary" disabled={s.busy || l.busy} onClick={() => send({ sync: true })}>Sync now</Button><Button type="button" variant="ghost" onClick={() => setSure(true)}>Disconnect</Button></div>}</Card>
   )
   const on = SERVICES.find((x) => x.id === (pick || (l?.bad ? l.service : ""))), last = open.length ? open.length === SERVICES.length ? "" : "The others follow one by one." : "No tracker can connect yet. Until then you can type in your sleep, weight and drinks."
   return (
     <>
       {NOT[returned.why] && !pick && <Warn>{NOT[returned.why]}</Warn>}
-      {l?.bad && now && <Warn>{now.id === "garmin" ? "Garmin no longer accepts your key. It may have expired." : `Google no longer lets PanaFit read your ${now.name} data. Connect again to go on.`} Your data is still here.</Warn>}
+      {l?.bad && now && <Warn>{now.id === "garmin" ? "Garmin no longer accepts your key. It may have expired." : `${HOW[now.id]?.at ?? now.name} no longer lets PanaFit read your ${now.name} data. Connect again to go on.`} Your data is still here.</Warn>}
       <ul className="grid gap-px overflow-hidden rounded-3xl" aria-label="Trackers">{SERVICES.map((x) => {
         const can = open.includes(x.id), body = <><span className="min-w-0 grow text-left"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span>{can ? <ChevronRight aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform", on?.id === x.id && "rotate-90")} /> : <span className="shrink-0 text-[15px] text-muted-foreground">Planned</span>}</>
         return <li key={x.id} className="bg-card">{can ? <button type="button" aria-expanded={on?.id === x.id} onClick={() => { setPick(on?.id === x.id ? "" : x.id); s.setErr("") }} className="flex min-h-16 w-full items-center gap-3 px-4.5 py-2.5 focus-visible:-outline-offset-3">{body}</button> : <div className="flex min-h-16 items-center gap-3 px-4.5 py-2.5">{body}</div>}</li>
@@ -370,11 +377,11 @@ export function Trackers() {
         <Field label="Your Garmin key"><Input id="tracker-key" type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={4000} value={k} onChange={(e) => { setK(e.target.value); s.setErr("") }} /></Field><Err>{s.err}</Err>
         <Button type="button" disabled={s.busy} onClick={() => (k.trim() ? send({ service: "garmin", key: k.trim() }) : s.setErr("Paste your key first."))}>{s.busy ? "Checking the key…" : "Connect"}</Button>
         <Quiet>Only you, the owner, see this. Garmin gives this key for your own data and your own use, so members cannot connect this way. PanaFit stores it encrypted and never shows it again.</Quiet></Card>
-        : <Card><h2 className="text-lg">Connect your {on.id === "galaxy" ? "Galaxy" : "Fitbit or Pixel Watch"}</h2>
-          {on.id === "galaxy" && <p className="text-[15px]">Samsung keeps your data on your phone. It gets here through Google's free Google Health app, so your data is then at Google too. This works with Android phones only.</p>}
-          <Steps list={HOW[on.id]} /><Err>{s.err}</Err>
-          <Button type="button" disabled={s.busy} onClick={() => send({ service: on.id })}>Go to Google</Button>
-          <Quiet>PanaFit can only read your activity, sleep, heart rate and weight. It cannot change anything, and it never sees your Google password.{on.id === "galaxy" ? " Samsung does not pass on HRV and resting heart rate, so training readiness stays empty." : ""}</Quiet></Card>)}
+        : <Card><h2 className="text-lg">Connect your {HOW[on.id]!.title}</h2>
+          {HOW[on.id]!.first && <p className="text-[15px]">{HOW[on.id]!.first}</p>}
+          <Steps list={HOW[on.id]!.steps} /><Err>{s.err}</Err>
+          <Button type="button" disabled={s.busy} onClick={() => send({ service: on.id })}>Log in with {HOW[on.id]!.at}</Button>
+          <Quiet>PanaFit can only read your activity, sleep, heart rate and weight. It cannot change anything, and it never sees your {HOW[on.id]!.at} password.{HOW[on.id]!.note && " " + HOW[on.id]!.note}</Quiet></Card>)}
       {last && !on && <Quiet className="px-1.5">{last}</Quiet>}
     </>
   )

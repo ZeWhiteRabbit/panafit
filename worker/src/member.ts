@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers"
 import { Db, now, upgrade, wall, type Env } from "./env"
 import * as I from "./insights"
 import { day, isDay, isNum, iso, round } from "./num"
-import { Trouble, garmin, google, isBrand, type Service, type Token } from "./trackers"
+import { LOGINS, Trouble, garmin, isBrand, type Service, type Token } from "./trackers"
 
 /** Everything about one person's health lives in this database and nowhere else. Its name is the person's id, and only the Hub can open it, after it checked who is asking. */
 const STEPS = [[
@@ -135,19 +135,21 @@ export class Member extends DurableObject<Env> {
     this.db.run("INSERT INTO link(service,access,j) VALUES(?,?,?)", service, access, JSON.stringify(old?.service === service ? { ...j, back: old.back, done: old.done } : j))      // a new key for the same service goes on where the old one stopped
   }
   detach() { this.token = null; this.life++; this.db.run("DELETE FROM link") }
-  private serviceOf(id: string): Service | null { return id === "garmin" ? garmin(this.env.GARMIN_BASE, this.env.GARMIN_BASE ? 0 : undefined) : isBrand(id) ? google(id, this.env, this.env.GOOGLE_BASE ? 0 : undefined) : null }
+  private serviceOf(id: string): Service | null { return id === "garmin" ? garmin(this.env.GARMIN_BASE, this.env.GARMIN_BASE ? 0 : undefined) : isBrand(id) ? LOGINS[id].service(this.env) : null }
+  /** The Hub encrypted a new access for the same connection. */
+  rekey(service: string, access: string) { this.db.run("UPDATE link SET access=? WHERE service=?", access, service) }
   /** Reads the last days when the last time is older than age seconds, and then the history, newest first. It stops after about a minute and says what is left. */
-  async sync(key: string, age: number): Promise<{ more: boolean; bad: boolean; finished: boolean; news: number; why?: string } | null> {
+  async sync(key: string, age: number): Promise<{ more: boolean; bad: boolean; finished: boolean; news: number; why?: string; key?: string } | null> {
     let l = this.linked()
     const s = l && this.serviceOf(l.service)
     if (!l || !s || this.busy || l.bad || (age > 0 && l.next > now())) return null
     const life = this.life, stop = Date.now() + 60_000, gone = () => life !== this.life, today = this.today(), first = iso(today - HISTORY)
-    let news = 0
+    let news = 0, fresh: string | undefined
     const credit = () => { const l: string[] = this.get("from", []); if (!l.includes(s.name)) this.put("from", [...l, s.name]) }      // the app names the service wherever its data is shown, also after disconnecting
     this.busy = true
     const read = async (from: number, to: number) => {
       for (let again = false; ; again = true) {
-        if (again || this.token?.of !== s.name || this.token.until - 1800 < now()) this.token = { ...(await s.token(key)), of: s.name }
+        if (again || this.token?.of !== s.name || this.token.until - 1800 < now()) { this.token = { ...(await s.token(fresh ?? key)), of: s.name }; fresh = this.token.key ?? fresh }
         try { return await s.pull(this.token.text, iso(from), iso(to)) } catch (e) { if (again || !(e instanceof Trouble) || e.kind !== "key") throw e }      // an old token: get a new one, once
       }
     }
@@ -169,13 +171,13 @@ export class Member extends DurableObject<Env> {
         empty = f.days.some((d) => Object.keys(d).length > 2) || f.acts.length ? 0 : empty + s.span
         l = { ...l, back: iso(from), done: empty >= 84 || iso(from) <= first, tries: 0, next: 0 }; this.keepLink(l)      // twelve empty weeks: there was no tracker before
       }
-      return { more: !l.done, bad: false, finished: l.done && !was, news }
+      return { more: !l.done, bad: false, finished: l.done && !was, news, key: fresh }
     } catch (e) {
       if (gone()) return null
       if (!(e instanceof Trouble)) throw e
       const tries = l.tries + 1
       l = { ...l, bad: e.kind === "key", tries, next: now() + Math.min(6 * 3600, 300 * 2 ** Math.min(tries - 1, 6)) }; this.keepLink(l)
-      return { more: false, bad: l.bad, finished: false, news, why: `${e.kind} ${e.message}` }
+      return { more: false, bad: l.bad, finished: false, news, key: fresh, why: `${e.kind} ${e.message}` }
     } finally { this.busy = false }
   }
 

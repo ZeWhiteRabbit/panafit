@@ -5,7 +5,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 | Goal | What it means | Done |
 |---|---|---|
 | Online | Website and app run at Cloudflare, and the first account works. | 4 of 5 |
-| First tracker | A member connects a tracker, and new data arrives by itself. | 4 of 10 |
+| First tracker | A member connects a tracker, and new data arrives by itself. | 4 of 12 |
 | Closed beta | 25 people use it, and what they say decides what comes next. | 11 of 13 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
@@ -15,6 +15,8 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [ ] Let members connect a Garmin. The connection exists and works for the owner. For members, Garmin has to approve PanaFit first
 - [ ] Fitbit and Pixel Watch
 - [ ] Galaxy
+- [ ] Polar
+- [ ] Withings
 
 ## Next
 
@@ -24,7 +26,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [ ] Let somebody from outside test the security
 - [ ] Import files from more services **Help is welcome.**
 - [ ] Apple Health. Apple keeps the data on the iPhone. It can pass through the Google Health app as well **Help is welcome.**
-- [ ] More trackers: Polar, Withings, Oura and others **Help is welcome.**
+- [ ] Oura and WHOOP
 - [ ] More languages **Help is welcome.**
 - [ ] A short message in the morning with the advice of the day **Help is welcome.**
 - [ ] Run a copy without Cloudflare, on your own machine **Help is welcome.**

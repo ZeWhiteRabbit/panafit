@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 /** 1 = Alex's private edition, 2 = PanaFit with accounts, 0 = the preview: PanaFit with pretend accounts and sample data. */
 const ED = window.FIT_SERVER ?? 0
 export const personal = ED === 1, demo = ED === 0, APP = "PanaFit"
-export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; /** Which trackers this person can connect today. */ trackers?: string[]; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string; news?: boolean }
+export type Me = { email: string; name: string | null; username: string | null; dob: string | null; age: number | null; health: boolean; ai: boolean; aiWeight: boolean; aiPatterns?: boolean; aiReady: boolean; /** The service whose data must not go to an AI. */ aiShut?: string; step: "policy" | "about" | "consent" | "goal" | "plan" | "watch" | "ready"; watch: boolean; tracker?: string; /** Which trackers this person can connect today. */ trackers?: string[]; trackerBad?: boolean; history: boolean; owner: boolean; emailOk?: boolean; two?: boolean; twoLeft?: number; mail?: boolean; notice?: string; version?: string; invites?: number | null; /** The day the account was made. */ since?: string; news?: boolean }
 /** Whether this person can connect a tracker today. The server decides which. */
 export const canConnect = () => demo || !!me?.trackers?.length
 /** Which ones. The preview shows them all. */
@@ -37,7 +37,7 @@ export const say = (e: unknown) => (e instanceof Say ? e.message : "Something we
 export const ageOf = (y: number, m: number, d: number) => { const t = new Date(); return t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0) }
 
 // ---- the preview's pretend server: everything stays in this browser, nothing is sent
-const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }, EVERY = ["galaxy", "garmin", "fitbit"]
+const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }, EVERY = ["galaxy", "garmin", "fitbit", "polar", "withings"]
 let guests: { code: string; made: number; until: number }[] = []
 async function pretend(path: string, b: any = {}): Promise<any> {
   await new Promise((f) => setTimeout(f, 250))

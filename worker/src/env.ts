@@ -26,11 +26,17 @@ export interface Env {
   CLAUDE_BASE?: string
   /** Only for tests: another address instead of Garmin. */
   GARMIN_BASE?: string
-  /** Secrets: PanaFit's own name and password at Google, for Fitbit and Galaxy. From the Google Cloud console, OAuth client of the type "Web application". */
+  /** Secrets: PanaFit's own name and password at the companies whose trackers connect with a login. docs/deployment-guide.md says where they come from. */
   GOOGLE_ID?: string
   GOOGLE_SECRET?: string
-  /** Only for tests: another address instead of Google. */
+  POLAR_ID?: string
+  POLAR_SECRET?: string
+  WITHINGS_ID?: string
+  WITHINGS_SECRET?: string
+  /** Only for tests: other addresses instead of the companies. */
   GOOGLE_BASE?: string
+  POLAR_BASE?: string
+  WITHINGS_BASE?: string
   /** Cloudflare Email Sending. The owner switches it on, on the administration page. */
   EMAIL?: SendEmail
   MAIL_FROM: string

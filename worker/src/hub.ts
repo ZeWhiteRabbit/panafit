@@ -8,7 +8,7 @@ import { deliver, idleMail, pinMail, resetMail, why } from "./mail"
 import { WHY, greeting, wrong, type Letter } from "../../web/src/lib/letter"
 import { MEMBER_STEP, type Helper } from "./member"
 import { day as num, iso, isNum, one as words, weekday } from "./num"
-import { BRANDS, Trouble, askGoogle, fromGoogle, garmin, isBrand, leaveGoogle } from "./trackers"
+import { GROUPS, LOGINS, Trouble, garmin, isBrand, type Brand, type Group } from "./trackers"
 import { fresh32, link32, steps32 } from "./two"
 import { AI, PRICES, SCREENS, Usage, table } from "./usage"
 import { zip } from "./zip"
@@ -42,8 +42,10 @@ const STEPS = [[
 ], [
   "ALTER TABLE person ADD COLUMN news_at INTEGER",                   // when somebody asked for news by email. NULL: no news
   "CREATE TABLE letter(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, failed INTEGER NOT NULL)",      // what the owner wrote, and to how many. Never to whom
+], [
+  "ALTER TABLE person ADD COLUMN ai_shut TEXT",                      // the service whose data is here and must not go to an AI, whatever the person allowed
 ]]
-type Person = { id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; news_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
+type Person = { ai_shut: string | null; id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; news_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
 type O = Record<string, any>
 type Job = { at: number; done: boolean; person: string; text?: string; error?: string; truncated?: boolean; chat?: number }
 type Ask = { req: Request; path: string; ip: string; q: URLSearchParams; j: O; who?: string }
@@ -121,7 +123,7 @@ export class Hub extends DurableObject<Env> {
   private keeper() { return inside(this.env.KEEPER, this.env).getByName("keeper") }
   private aiKey() { return this.secret("ai_key") || this.env.ANTHROPIC_API_KEY || "" }
   /** AI sends health data out of the EU. In Cyprus the data protection commissioner must hear of that first, so it works for other members only after the owner said that this is done. */
-  private aiFor(p?: Person) { return !!p && !!this.aiKey() && (p.email === this.owner || !!this.setting("ai_told")) }
+  private aiFor(p?: Person) { return !!p && !p.ai_shut && !!this.aiKey() && (p.email === this.owner || !!this.setting("ai_told")) }
   private person(id: string) { return this.db.one<Person>("SELECT * FROM person WHERE id=?", id) }
   /** The owner's log. A member is kept as a number, so nothing about them stays after they leave. */
   private note(what: string, pid: string | null = null) { this.db.run("INSERT INTO log(at,what,person) VALUES(?,?,?)", now(), what, pid) }
@@ -338,7 +340,7 @@ export class Hub extends DurableObject<Env> {
   private age(dob: string) { const t = this.today(); return Number(t.slice(0, 4)) - Number(dob.slice(0, 4)) - (t.slice(5) < dob.slice(5) ? 1 : 0) }
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
-    return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), step: this.step(p),
+    return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), aiShut: p.ai_shut ?? "", step: this.step(p),
       watch: !!p.watch, tracker: p.watch ?? "", trackers: this.open(p), trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null, since: wall(this.env.TZ, p.created * 1000).date, news: !!p.news_at }
   }
   private nameProblem(u: string, pid: string) {
@@ -359,7 +361,7 @@ export class Hub extends DurableObject<Env> {
     const t = now()
     if (j.health === false) {                                       // withdrawing consent removes the data at once
       await this.keeper().gone(p.id, "health")
-      this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,ai_at=?,goal_at=NULL,plan_at=NULL,watch_at=NULL,watch=NULL,watch_bad=NULL,history_at=NULL,done_at=NULL,sunday=NULL WHERE id=?", t, p.id)
+      this.db.run("UPDATE person SET health_at=NULL,ai=0,ai_weight=0,ai_patterns=0,ai_at=?,goal_at=NULL,plan_at=NULL,watch_at=NULL,watch=NULL,watch_bad=NULL,ai_shut=NULL,history_at=NULL,done_at=NULL,sunday=NULL WHERE id=?", t, p.id)
       await this.leave(p.id); await this.member(p.id).wipe()
       return
     }
@@ -411,6 +413,7 @@ export class Hub extends DurableObject<Env> {
   private async claude(pid: string, prompt: string, kind: string, part?: (t: string) => void): Promise<{ text?: string; truncated?: boolean; error?: string }> {
     const key = this.aiKey(), today = this.today(), p = this.person(pid)
     if (!key || !p) return { error: "The coach is not available yet." }
+    if (p.ai_shut) return { error: `${p.ai_shut} does not allow its data to go to an AI, so the coach is off for you.` }
     if (key && !this.aiFor(p)) return { error: "The coach is not available yet." }
     if (this.setting("ai_off")) return { error: "AI is switched off for everybody at the moment." }
     if ((this.db.one("SELECT n FROM ai WHERE day=? AND person=?", today, pid)?.n ?? 0) >= Number(this.env.AI_PER_PERSON_PER_DAY) || (this.db.one("SELECT SUM(n) s FROM ai WHERE day=?", today).s ?? 0) >= Number(this.env.AI_TOTAL_PER_DAY)) return { error: "The daily limit for AI answers is reached. It resets at midnight." }
@@ -487,6 +490,7 @@ export class Hub extends DurableObject<Env> {
       const m = this.member(pid), a = await m.access()
       if (!a || !this.person(pid)?.watch) return false
       const r = await m.sync(this.unseal(pid, a.access), age)
+      if (r?.key && this.person(pid)?.watch === a.service) await m.rekey(a.service, this.seal(pid, r.key))
       if (!r || !this.person(pid)?.watch) return false
       if (r.why) this.write("WARN", "tracker " + r.why, { service: a.service, member: this.tag(pid) })
       if (r.bad) this.db.run("UPDATE person SET watch_bad=1 WHERE id=?", pid)
@@ -495,14 +499,18 @@ export class Hub extends DurableObject<Env> {
     } catch (e) { this.oops(e, "tracker"); return false }
   }
   private async soon() { const t = await this.ctx.storage.getAlarm(); if (t === null || t > Date.now() + 5e3) await this.ctx.storage.setAlarm(Date.now() + 5e3) }
-  /** What this person can connect today. Fitbit and Galaxy need PanaFit's own name and password at Google, and the owner's word that they were tried. */
-  private open(p: Person): string[] { return [...(p.email === this.owner ? ["garmin"] : []), ...(this.env.GOOGLE_ID && this.env.GOOGLE_SECRET && this.setting("google") ? Object.keys(BRANDS) : [])] }
+  /** What this person can connect today. A login needs PanaFit's own name and password at that company, and the owner's word that it was tried. The owner can try it before. */
+  private open(p: Person): string[] { return [...(p.email === this.owner ? ["garmin"] : []), ...(Object.keys(LOGINS) as Brand[]).filter((b) => this.provider(LOGINS[b].group, p.email === this.owner))] }
+  private provider(g: Group, owner: boolean) { return GROUPS[g].has(this.env) && (owner || !!this.setting(g)) }
+  /** How many people a company sees with us. Some want to look at an app before it has more. */
+  private using(g: Group) { return this.db.rows("SELECT watch FROM person WHERE watch IS NOT NULL").filter(({ watch: w }) => isBrand(w) && LOGINS[w].group === g).length }
+  private crowded(p: Person, b: Brand) { const g = LOGINS[b].group; return this.using(g) >= GROUPS[g].max && !(isBrand(p.watch) && LOGINS[p.watch].group === g) }
   private backTo() { return this.env.BASE_URL + "/api/tracker/back" }
   /** Gives the access back to the service before we forget it. */
   private async leave(pid: string) {
-    try { const a = await this.member(pid).access(); if (a && isBrand(a.service)) this.ctx.waitUntil(leaveGoogle(this.env, this.unseal(pid, a.access))) } catch (e) { this.oops(e, "tracker") }
+    try { const a = await this.member(pid).access(); if (a && isBrand(a.service)) this.ctx.waitUntil(LOGINS[a.service].leave(this.env, this.unseal(pid, a.access))) } catch (e) { this.oops(e, "tracker") }
   }
-  /** Somebody comes back from Google. Whatever happened, they land on a page of the app that says it. */
+  /** Somebody comes back from the login at their tracker's company. Whatever happened, they land on a page of the app that says it. */
   private async back(a: Ask): Promise<Response> {
     let page = "tracker", id = ""
     const go = (why = "") => new Response(null, { status: 302, headers: { Location: `/#${page}${why && "-no-" + why}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } })
@@ -510,13 +518,14 @@ export class Hub extends DurableObject<Env> {
       const p = this.who(a, true); id = p.id; if (!p.done_at) page = "watch"
       this.limit("back:" + p.id, 20, 3600)
       let s: { p?: string; b?: string; v?: string; x?: number } = {}
-      try { s = JSON.parse(this.unseal("google", Buffer.from(a.q.get("state") ?? "", "base64url").toString("base64"))) } catch { /* not ours */ }
+      try { s = JSON.parse(this.unseal("login", Buffer.from(a.q.get("state") ?? "", "base64url").toString("base64"))) } catch { /* not ours */ }
       if (s.p !== p.id || !isBrand(s.b) || !s.v || !(s.x! > now()) || !this.open(p).includes(s.b)) return go("late")      // only the person who left may come back
       const code = a.q.get("code"); if (!code) return go(a.q.get("error") === "access_denied" ? "denied" : "down")
-      const got = await fromGoogle(this.env, this.backTo(), code.slice(0, 2000), s.v)
-      if (!this.person(p.id)?.health_at) { await leaveGoogle(this.env, got.key); return go("late") }
+      if (this.crowded(p, s.b)) return go("full")
+      const to = LOGINS[s.b], got = await to.take(this.env, this.backTo(), code.slice(0, 2000), s.v, this.tag(p.id))
+      if (!this.person(p.id)?.health_at) { await to.leave(this.env, got.key); return go("late") }
       await this.leave(p.id); await this.member(p.id).attach(s.b, this.seal(p.id, got.key))
-      this.db.run("UPDATE person SET watch=?,watch_bad=NULL,watch_at=? WHERE id=?", s.b, now(), p.id)
+      this.db.run("UPDATE person SET watch=?,watch_bad=NULL,watch_at=?,ai_shut=COALESCE(?,ai_shut) WHERE id=?", s.b, now(), to.ai ? null : GROUPS[to.group].name, p.id)
       this.write("INFO", "tracker connected", { service: s.b, member: this.tag(p.id), all: got.all })
       this.ctx.waitUntil(this.follow(p.id, 0)); await this.soon()
       return go(got.all ? "" : "part")
@@ -531,11 +540,12 @@ export class Hub extends DurableObject<Env> {
     const m = this.member(p.id)
     if (j.off === true) { await this.leave(p.id); await m.detach(); this.db.run("UPDATE person SET watch=NULL,watch_bad=NULL,watch_at=NULL WHERE id=?", p.id); return }
     if (j.sync === true) { this.limit("sync:" + p.id, 20, 3600, "That was often enough for now. New data also arrives by itself."); if (p.watch && !p.watch_bad) this.ctx.waitUntil(this.follow(p.id, 60)); return }
-    if (isBrand(j.service)) {                                        // Fitbit and Galaxy: the person says yes at Google and comes back to /api/tracker/back
+    if (isBrand(j.service)) {                                        // the person logs in at the company, says yes there and comes back to /api/tracker/back
       if (!this.open(p).includes(j.service)) throw new Refuse(403, "This tracker cannot connect yet.")
       this.limit("key:" + p.id, 10, 3600)
       const v = randomBytes(32).toString("base64url")
-      return askGoogle(this.env, this.backTo(), Buffer.from(this.seal("google", JSON.stringify({ p: p.id, b: j.service, v, x: now() + 900 })), "base64").toString("base64url"), createHash("sha256").update(v).digest("base64url"))
+      if (this.crowded(p, j.service)) throw new Refuse(409, "All places for this tracker are taken at the moment.")
+      return LOGINS[j.service].ask(this.env, this.backTo(), Buffer.from(this.seal("login", JSON.stringify({ p: p.id, b: j.service, v, x: now() + 900 })), "base64").toString("base64url"), createHash("sha256").update(v).digest("base64url"))
     }
     if (j.service !== "garmin") throw new Refuse(400, "Bad request")
     if (p.email !== this.owner) throw new Refuse(403, "Garmin cannot connect for members yet.")      // Garmin gives this kind of key for one's own data and one's own use
@@ -615,7 +625,7 @@ export class Hub extends DurableObject<Env> {
       letters: db.rows("SELECT at,kind,subject,sent,failed FROM letter ORDER BY id DESC LIMIT 30"), readers: { note: this.readers("note").length, news: this.readers("news").length },
       codes: codes.map((c) => ({ code: c.code, alias: c.label ?? "", used: c.used, on: c.expires > t, made: c.created })),
       guests: guests.map((c) => { const p = people.find((x) => x.invite === c.code); return { by: by1(c.maker), made: c.created, until: c.expires, used: !!c.used, who: p ? names.get(p.id)! : "" } }),
-      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), google: !!this.setting("google"), googleKeys: !!(this.env.GOOGLE_ID && this.env.GOOGLE_SECRET), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing(), guests: this.guests() },
+      settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), logins: (Object.keys(GROUPS) as Group[]).map((id) => ({ id, name: GROUPS[id].name, keys: GROUPS[id].has(this.env), on: !!this.setting(id), n: this.using(id), max: GROUPS[id].max === Infinity ? 0 : GROUPS[id].max })), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing(), guests: this.guests() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
       ai: { key: !!key, from: this.secret("ai_key") ? "page" : key ? "secret" : "", last: key.slice(-4), models, prices: Object.fromEntries(Object.values(models).map((m) => [m, this.priceOf(m)])), each: Number(this.env.AI_PER_PERSON_PER_DAY), all: Number(this.env.AI_TOTAL_PER_DAY), days: Array.from({ length: 14 }, (_, i) => per.get(iso(d - 13 + i))?.n ?? 0) },
       system: { version: VERSION, admin: ADMIN, started: db.one("SELECT at FROM release ORDER BY id DESC LIMIT 1").at as number, steps: [STEPS.length, MEMBER_STEP], data: this.setting("size") ?? this.ctx.storage.sql.databaseSize, place: this.env.JURISDICTION, errors: db.rows("SELECT at,line what FROM journal WHERE level='ERROR' AND at>? ORDER BY id DESC LIMIT 30", t - 7 * DAY).map((e) => ({ at: e.at, what: e.what.split(" | ")[0].slice(0, 160) })) },
@@ -660,9 +670,11 @@ export class Hub extends DurableObject<Env> {
       }
       case "guests": { const n = j.value; if (!Number.isInteger(n) || n < 0 || n > 10) throw new Refuse(400, "Choose a number from 0 to 10."); this.set("guests", n); this.note(n ? `Set the invites for each member to ${n}` : "Members can no longer invite"); return {} }
       case "join_off": this.set("join_off", on); this.note(on ? "Closed new accounts" : "Opened new accounts"); return {}
-      case "google":
-        if (on && !(this.env.GOOGLE_ID && this.env.GOOGLE_SECRET)) throw new Refuse(400, "Enter GOOGLE_ID and GOOGLE_SECRET in Cloudflare first.")
-        this.set("google", on); this.note(on ? "Opened Fitbit and Galaxy for members" : "Closed Fitbit and Galaxy. Those already connected go on"); return {}
+      case "login": {
+        const id = String(j.id) as Group; if (!Object.hasOwn(GROUPS, id)) throw new Refuse(400, "Bad request")
+        if (on && !GROUPS[id].has(this.env)) throw new Refuse(400, `Enter ${id.toUpperCase()}_ID and ${id.toUpperCase()}_SECRET in Cloudflare first.`)
+        this.set(id, on); this.note(on ? `Opened ${GROUPS[id].name} for members` : `Closed ${GROUPS[id].name}. Those already connected go on`); return {}
+      }
       case "ai_told": this.set("ai_told", on ? now() : 0); this.note(on ? "Said that the data protection commissioner was told about AI" : "Closed AI for other members"); return {}
       case "ai_off": this.set("ai_off", on); this.note(on ? "Switched AI off for everybody" : "Switched AI on again"); return {}
       case "mail": {

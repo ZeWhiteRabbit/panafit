@@ -207,9 +207,26 @@
   {
    "id": "polar",
    "goal": "data",
+   "state": "now",
+   "who": "owner",
+   "title": "Polar",
+   "note": "Built and tested with made-up data. Needs PanaFit's keys from Polar, then a test with a real watch"
+  },
+  {
+   "id": "withings",
+   "goal": "data",
+   "state": "now",
+   "who": "owner",
+   "title": "Withings",
+   "note": "Built and tested with made-up data. Up to 10 people without a review, and never with AI, because Withings does not allow it"
+  },
+  {
+   "id": "oura",
+   "goal": "data",
    "state": "later",
-   "who": "anyone",
-   "title": "More trackers: Polar, Withings, Oura and others"
+   "who": "owner",
+   "title": "Oura and WHOOP",
+   "note": "Both have a login, but their rules do not fit yet. Oura: no AI, and deleted data has to be gone within 72 hours, also from backups. WHOOP: no lasting copy of the data. Needs their written permission"
   },
   {
    "id": "languages",

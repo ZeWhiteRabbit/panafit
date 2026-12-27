@@ -105,7 +105,11 @@ Cloudflare sends emails to members only with the **Workers Paid** plan, which st
 2. Open **Compute > Email Service > Email Sending > Onboard Domain** and choose panalabs.xyz.
 3. In the app, open **Administration > Overview** and switch on **Emails to members**. You get a test email first.
 
-## Part 4: Fitbit and Galaxy (optional)
+## Part 4: Trackers with a login (optional)
+
+Each company gives PanaFit its own name and password, once and for free. The redirect address is always the same: `https://panafit.panalabs.xyz/api/tracker/back`
+
+### Fitbit and Galaxy
 
 Both connect through Google Health. This needs a free project at Google, once. It takes about 15 minutes and works best on a computer.
 
@@ -119,6 +123,26 @@ Both connect through Google Health. This needs a free project at Google, once. I
 8. On the administration page, switch on **Fitbit and Galaxy**, and connect a real watch before you invite people for it.
 
 Google shows members a warning that it has not checked this app. That is normal for a small beta, and up to 100 people can connect this way. For more, Google wants a review and a yearly security check that costs money.
+
+### Polar
+
+1. Open admin.polaraccesslink.com and log in with your Polar account. A free one is enough.
+2. Create a client. Enter the name PanaFit, the website `https://www.panalabs.xyz/panafit` and the redirect address.
+3. In Cloudflare, add the client ID as the secret `POLAR_ID` and the client secret as `POLAR_SECRET`.
+4. On the administration page, switch on **Polar**, and connect a real watch before you invite people for it.
+
+### Withings
+
+1. Open developer.withings.com/dashboard and log in with your Withings account.
+2. Create an application for the **Public API**, with the name PanaFit and the redirect address as callback.
+3. In Cloudflare, add the client ID as the secret `WITHINGS_ID` and the client secret as `WITHINGS_SECRET`.
+4. On the administration page, switch on **Withings**, and connect a real watch or scale before you invite people for it.
+
+Withings allows 10 people before it reviews an app, and PanaFit stops at 10 by itself. Withings also forbids that its data goes to an AI, so the coach is off for these members. Withings accounts made after 12 October 2026 need a paid Withings+ plan to share their data.
+
+### Oura and WHOOP
+
+Both offer a login, and PanaFit does not use it. Oura wants deleted data to be gone within 72 hours, and Cloudflare's backups keep it for up to 30 days. WHOOP allows no lasting copy of the data. Write to them first if you want to add them.
 
 ## Before you invite anyone
 

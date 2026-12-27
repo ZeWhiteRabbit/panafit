@@ -5,8 +5,9 @@ Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that fi
 ## 0.21.0 · 2026-12-27
 **Choose your tracker**
 
-- Connect your tracker: choose Galaxy, Garmin or Fitbit. Each one opens as soon as it is tested
-- Fitbit, Pixel Watch and Galaxy connect with your Google account, so you never type a key
+- Connect your tracker: choose Galaxy, Garmin, Fitbit, Polar or Withings. Each one opens as soon as it is tested
+- You connect with a login at your tracker's company, so you never type a key
+- With Withings the AI stays off, because Withings does not allow its data to go to an AI
 - News about PanaFit by email, if you want it: Settings, Emails. It is off until you switch it on, and each email has a link to stop
 - All emails have a new look, with the colors of the app
 - The privacy policy says how trackers connect and which emails you get, so you confirm it once more

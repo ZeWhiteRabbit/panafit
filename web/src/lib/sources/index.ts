@@ -10,10 +10,12 @@ export const EXPORTS: Export[] = [
   { id: "garmin", name: "Garmin", page: "https://www.garmin.com/en-US/account/datamanagement/exportdata/", where: "Account, Data Management, Export Your Data", read: garmin },
 ]
 /** The trackers somebody can choose, all treated alike. from: the name of the service that keeps the data. The server says which of them can connect today, see open() in worker/src/hub.ts. */
-export type Service = { id: "galaxy" | "garmin" | "fitbit"; name: string; about: string; from: string }
+export type Service = { id: "galaxy" | "garmin" | "fitbit" | "polar" | "withings"; name: string; about: string; from: string }
 export const SERVICES: Service[] = [
   { id: "galaxy", name: "Galaxy", about: "Galaxy Watch and Galaxy Ring", from: "Samsung Health" },
   { id: "garmin", name: "Garmin", about: "Watches and bands", from: "Garmin" },
   { id: "fitbit", name: "Fitbit", about: "Fitbit and Pixel Watch", from: "Fitbit" },
+  { id: "polar", name: "Polar", about: "Watches and heart rate sensors", from: "Polar" },
+  { id: "withings", name: "Withings", about: "Watches, scales and sleep mats", from: "Withings" },
 ]
 export const trackerName = (id?: string) => SERVICES.find((x) => x.id === id)?.name ?? "Your tracker"

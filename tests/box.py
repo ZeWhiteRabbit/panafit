@@ -1,5 +1,5 @@
 """Starts the real Worker in Cloudflare's own runtime on this computer, with the side door from worker/test/entry.ts."""
-import atexit,http.client,json,os,shutil,signal,subprocess,tempfile,time
+import atexit,urllib.parse as U,http.client,json,os,shutil,signal,subprocess,tempfile,time
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));PW='seven green boats';OWNER='alex@example.com';CODE='WXYZ-2345'
 def below(pid):
     """Every process that this one started, and what those started."""
@@ -40,3 +40,24 @@ class Box:
         return r
     def sql(s,q,*a,who='hub'):return [tuple(r.values()) for r in s.door(who=who,sql=q,args=list(a))]
     def out(s):s.log.flush();return open(s.dir+'/log').read()
+
+def people(B,codes):
+    """Members as the tests need them: they sign up, connect a tracker with a login, and wait for the data. codes: what the made-up login remembers."""
+    class P:
+        def __init__(s,mail,inv,user,ip):
+            s.c='';s.ip=ip;s('/api/auth/join',dict(email=mail,invite=inv,password=PW,policy=True,remember=True));s('/api/profile',dict(name=user,username=user,day=1,month=2,year=1985));s('/api/consent',dict(health=True,ai=False));s('/api/onboard',dict(step='goal',weight=80,height=180));s('/api/onboard',dict(step='plan'));s('/api/onboard',dict(step='done'));s.id=B.sql('select id from person where email=?',mail)[0][0]
+        def __call__(s,p,b=None):
+            h={'X-Test-IP':s.ip,'Cookie':s.c}
+            if b is not None:h.update({'Origin':B.url,'Content-Type':'application/json'})
+            c,t,r=B.http('GET' if b is None else 'POST',p,None if b is None else json.dumps(b),h);k=r.getheader('Set-Cookie');s.c=k.split(';')[0] if k else s.c;s.to=r.getheader('Location');return c,json.loads(t) if t else {}
+        def link(s):return s('/api/tracker')[1]['link']
+        def until(s,f,sec=60):
+            for _ in range(sec*4):
+                l=s.link()
+                if l and f(l):return l
+                time.sleep(.25)
+            return l
+        def days(s):return {d['date']:d for d in s('/api/data')[1]['days']}
+        def go(s,brand):r=s('/api/tracker',dict(service=brand));return dict(U.parse_qsl(U.urlsplit(r[1]['go']).query)) if 'go' in r[1] else r
+        def yes(s,q,**x):c=f'4/made-{len(codes)}-{time.time()}';codes[c]=q;s('/api/tracker/back?'+U.urlencode({**dict(state=q['state'],code=c,scope='x'),**x}));return s.to
+    return P

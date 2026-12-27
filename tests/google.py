@@ -71,28 +71,12 @@ if __name__=='__main__':
     def T(name,cond,info=''):
         ok[not cond]+=1
         if not cond:print('FAIL',name,str(info)[:500])
-    class P:
-        def __init__(s,mail,inv,user,ip):
-            s.c='';s.ip=ip;s('/api/auth/join',dict(email=mail,invite=inv,password=box.PW,policy=True,remember=True));s('/api/profile',dict(name=user,username=user,day=1,month=2,year=1985));s('/api/consent',dict(health=True,ai=False));s('/api/onboard',dict(step='goal',weight=80,height=180));s('/api/onboard',dict(step='plan'));s('/api/onboard',dict(step='done'));s.id=B.sql('select id from person where email=?',mail)[0][0]
-        def __call__(s,p,b=None):
-            h={'X-Test-IP':s.ip,'Cookie':s.c}
-            if b is not None:h.update({'Origin':B.url,'Content-Type':'application/json'})
-            c,t,r=B.http('GET' if b is None else 'POST',p,None if b is None else json.dumps(b),h);k=r.getheader('Set-Cookie');s.c=k.split(';')[0] if k else s.c;s.to=r.getheader('Location');return c,json.loads(t) if t else {}
-        def link(s):return s('/api/tracker')[1]['link']
-        def until(s,f,sec=60):
-            for _ in range(sec*4):
-                l=s.link()
-                if l and f(l):return l
-                time.sleep(.25)
-            return l
-        def days(s):return {d['date']:d for d in s('/api/data')[1]['days']}
-        def go(s,brand):r=s('/api/tracker',dict(service=brand));return dict(U.parse_qsl(U.urlsplit(r[1]['go']).query)) if 'go' in r[1] else r
-        def yes(s,q,**x):c=f'4/made-{len(codes)}-{time.time()}';codes[c]=q;s('/api/tracker/back?'+U.urlencode({**dict(state=q['state'],code=c,scope='x'),**x}));return s.to
+    P=box.people(B,codes)
     try:
         a=P('alex@example.com',box.CODE,'alex','10.1.0.1');a('/api/admin/open',{'password':box.PW});C2=a('/api/admin',{'do':'code','alias':'x','label':'x','uses':1})[1]['codes'][0]['code'];d=P('dana@example.com',C2,'dana','10.1.0.2')
-        T('nothing is open without the names at Google',d('/api/me')[1]['me']['trackers']==[] and a('/api/me')[1]['me']['trackers']==['garmin'] and d('/api/tracker',dict(service='fitbit'))[0]==403 and a('/api/admin',{'do':'google','value':True})[0]==400)
-        B.restart(**ENV);a('/api/admin/open',{'password':box.PW});T('and not before the owner says so',d('/api/me')[1]['me']['trackers']==[] and d('/api/tracker',dict(service='fitbit'))[0]==403 and a('/api/admin')[1]['settings']['googleKeys'] is True)
-        r=a('/api/admin',{'do':'google','value':True});T('the owner opens it',r[0]==200 and d('/api/me')[1]['me']['trackers']==['fitbit','galaxy'],r)
+        T('nothing is open without the names at Google',d('/api/me')[1]['me']['trackers']==[] and a('/api/me')[1]['me']['trackers']==['garmin'] and d('/api/tracker',dict(service='fitbit'))[0]==403 and a('/api/admin',{'do':'login','id':'google','value':True})[0]==400)
+        B.restart(**ENV);a('/api/admin/open',{'password':box.PW});T('and not before the owner says so',d('/api/me')[1]['me']['trackers']==[] and d('/api/tracker',dict(service='fitbit'))[0]==403 and a('/api/admin')[1]['settings']['logins'][0]['keys'] is True)
+        r=a('/api/admin',{'do':'login','id':'google','value':True});T('the owner opens it',r[0]==200 and d('/api/me')[1]['me']['trackers']==['fitbit','galaxy'],r)
         q=d.go('fitbit');T('the question at Google',q['client_id']=='id-made-up' and q['scope'].split()==ALL and q['access_type']=='offline' and q['redirect_uri']==B.url+'/api/tracker/back' and q['code_challenge_method']=='S256' and q['prompt']=='consent',q);T('it asks for reading only',all(x.endswith('.readonly') for x in q['scope'].split()))
         T('the address says nothing about the person',d.id not in base64.urlsafe_b64decode(q['state']+'==').decode('latin1') and G['secret'] not in str(q))
         T('no',d.yes(q,code='',error='access_denied')=='/#tracker-no-denied' and d.link() is None,d.to);T('somebody else cannot use the way back',a.yes(q)=='/#tracker-no-late' and a.link() is None,a.to);T('a made-up way back',d.yes({**q,'state':'AAAA'})=='/#tracker-no-late',d.to)
@@ -118,7 +102,7 @@ if __name__=='__main__':
         n=len(revoked);tok=list(fresh)[-1];r=d('/api/tracker',{'off':True});time.sleep(.5);T('disconnected, and Google was told',r[1]['link'] is None and revoked[n:]==[tok] and not r[1]['me']['watch'],revoked[n:])
         # Galaxy: the same way, all sources, and Samsung sends no HRV and no resting heart rate
         B.door(who=d.id,sql='delete from day');calls.clear();d.yes(d.go('galaxy'));l=d.until(lambda l:l['done'] and not l['busy']);X=d.days();T('a Galaxy Watch',l['service']=='galaxy' and X[str(T0-dt.timedelta(3))].get('sleep')==7 and not any('hrv' in v or 'rhr' in v for v in X.values()) and d('/api/data')[1]['from']==['Fitbit','Samsung Health'],(l,d('/api/data')[1]['from']));T('from all sources',{c[2]['dataSourceFamily'].split('/')[-1] for c in calls if 'dataSourceFamily' in c[2]}=={'all-sources'})
-        a('/api/admin',{'do':'google','value':False});age();d('/api/tracker',{'sync':True});l=d.until(lambda l:l['last']>time.time()-60);T('closed: those connected go on, nobody new',l['last']>time.time()-60 and d('/api/tracker',dict(service='fitbit'))[0]==403);a('/api/admin',{'do':'google','value':True})
+        a('/api/admin',{'do':'login','id':'google','value':False});age();d('/api/tracker',{'sync':True});l=d.until(lambda l:l['last']>time.time()-60);T('closed: those connected go on, nobody new',l['last']>time.time()-60 and d('/api/tracker',dict(service='fitbit'))[0]==403);a('/api/admin',{'do':'login','id':'google','value':True})
         q=d.go('fitbit');n=len(revoked);d('/api/consent',{'health':False});time.sleep(.5);T('permission taken back: Google was told',len(revoked)==n+1);T('and the way back is closed',d.yes(q).startswith('/#watch-no-') or d.to.startswith('/#tracker-no-'),d.to)
         d('/api/consent',dict(health=True,ai=False));d.yes(d.go('fitbit'));n=len(revoked);r=d('/api/delete',{'confirm':'dana'});time.sleep(.6);T('account deleted: Google was told',r[0]==200 and len(revoked)==n+1,(r,len(revoked)-n))
         j=str(B.sql("select level,line from journal where line like 'tracker%' or level='ERROR'"));T('the log says what happened, without details','account 403 PERMISSION_DENIED' in j and 'secret-detail' not in j and "'ERROR'" not in j and 'TypeError' not in j,j)
