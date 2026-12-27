@@ -120,7 +120,6 @@ Both connect through Google Health. This needs a free project at Google, once. I
 5. Under **Data Access**, add three scopes of the Google Health API, all ending in `.readonly`: activity_and_fitness, health_metrics_and_measurements and sleep.
 6. Under **Clients**, create a client of the type **Web application**. Add this redirect address exactly: `https://panafit.panalabs.xyz/api/tracker/back`
 7. In Cloudflare, open the Worker panafit, **Settings**, **Variables and Secrets**. Add the client ID as the secret `GOOGLE_ID` and the client secret as `GOOGLE_SECRET`. Never put them into a chat or on GitHub.
-8. On the administration page, switch on **Fitbit and Galaxy**, and connect a real watch before you invite people for it.
 
 Google shows members a warning that it has not checked this app. That is normal for a small beta, and up to 100 people can connect this way. For more, Google wants a review and a yearly security check that costs money.
 
@@ -129,16 +128,18 @@ Google shows members a warning that it has not checked this app. That is normal 
 1. Open admin.polaraccesslink.com and log in with your Polar account. A free one is enough.
 2. Create a client. Enter the name PanaFit, the website `https://www.panalabs.xyz/panafit` and the redirect address.
 3. In Cloudflare, add the client ID as the secret `POLAR_ID` and the client secret as `POLAR_SECRET`.
-4. On the administration page, switch on **Polar**, and connect a real watch before you invite people for it.
 
 ### Withings
 
 1. Open developer.withings.com/dashboard and log in with your Withings account.
 2. Create an application for the **Public API**, with the name PanaFit and the redirect address as callback.
 3. In Cloudflare, add the client ID as the secret `WITHINGS_ID` and the client secret as `WITHINGS_SECRET`.
-4. On the administration page, switch on **Withings**, and connect a real watch or scale before you invite people for it.
 
 Withings allows 10 people before it reviews an app, and PanaFit stops at 10 by itself. Withings also forbids that its data goes to an AI, so the coach is off for these members. Withings accounts made after 12 October 2026 need a paid Withings+ plan to share their data.
+
+### Try it, then open it
+
+With the secrets in place, you see the tracker in the app, and members do not. Connect a real watch first. Then switch the tracker on for everybody: **Administration > Overview**.
 
 ### Oura and WHOOP
 
