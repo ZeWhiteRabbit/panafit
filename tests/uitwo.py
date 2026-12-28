@@ -12,7 +12,7 @@ with sync_playwright() as p:
     B.sql("update person set name='Alex',username='alex',dob='1985-02-01',profile_at=1,health_at=1,goal_at=1,plan_at=1,done_at=1")
     g.goto(U+'#set-login');g.reload();g.click('text=Switch it on');g.fill('#two-pw',PW);shot('password');g.click('text=Continue');g.wait_for_selector('#two-key');s=g.inner_text('#two-key').replace(' ','');shot('key');assert g.get_attribute('a:has-text("Open my authenticator app")','href').startswith('otpauth://')
     g.fill('#two-code','000001');g.click('[role=dialog] button:has-text("Switch it on")');g.wait_for_selector('[role=alert]');shot('wrong');g.fill('#two-code',totp(s));g.click('[role=dialog] button:has-text("Switch it on")');g.wait_for_selector('text=recovery codes');codes=g.locator('[role=dialog] li').all_inner_texts();shot('codes');g.click('text=I saved them');g.wait_for_selector('text=8 recovery codes left');shot('on')
-    def out():g.goto(U+'#set-login');g.click('text=Sign out on all devices');g.wait_for_selector('text=Private beta')
+    def out():g.goto(U+'#set-login');g.click('text=Sign out on all devices');g.wait_for_selector('text=Free beta')
     def pw():g.goto(U+'#login');g.fill('#email',box.OWNER);g.fill('#password',PW);g.click('button:has-text("Log in")');g.wait_for_selector('#code2')
     out();pw();shot('second');g.fill('#code2','12');g.click('button:has-text("Log in")');g.wait_for_selector('[role=alert]');g.fill('#code2',totp(s,1));g.click('button:has-text("Log in")');g.wait_for_selector('#cards')
     g.goto(U+'admin');g.fill('#a-pw',PW);g.click('button:text-is("Open")');g.wait_for_selector('text=Overview');assert g.locator('text=has no second step').count()==0;g.goto(U)

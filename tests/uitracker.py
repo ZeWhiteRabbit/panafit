@@ -12,7 +12,7 @@ with sync_playwright() as p:
     def join(g,mail,code):
         g.goto(U);g.click('text=Create account');g.fill('#email',mail);g.fill('#again',mail);g.fill('#invite',code);g.click('text=Continue');g.fill('#password',box.PW);g.fill('#password2',box.PW);g.check('#policy');g.click('button:has-text("Create account")');g.wait_for_selector('#name')
     g=phone();join(g,box.OWNER,box.CODE);B.sql("update person set done_at=1,"+DONE%('Alex','alex'))
-    g.goto(U+'#tracker');g.reload();g.wait_for_selector('button:has-text("Garmin")');assert g.locator('ul[aria-label=Trackers] button').count()==5 and g.locator('text=Planned').count()==0;shot(g,'closed');g.click('button:has-text("Garmin")');g.wait_for_selector('#tracker-key');shot(g,'garmin')
+    g.goto(U+'#tracker');g.reload();g.wait_for_selector('button:has-text("Garmin")');assert g.locator('ul[aria-label=Trackers] button').count()==5 and g.locator('text=Waits for approval').count()==0;shot(g,'closed');g.click('button:has-text("Garmin")');g.wait_for_selector('#tracker-key');shot(g,'garmin')
     g.goto(U+'admin#invites');g.fill('#a-pw',box.PW);g.click('button:text-is("Open")');g.click('text=Create code');g.wait_for_selector('text=0 joined');code=B.sql('select code from invite_code')[0][0]
     g.goto(U+'admin#overview');g.click('[aria-label="Fitbit and Galaxy"]');g.wait_for_selector('text=Open for everybody');shot(g,'admin')
     for i in('Polar','Withings'):g.click(f'[aria-label="{i}"]');g.wait_for_selector(f'text={i}: open')

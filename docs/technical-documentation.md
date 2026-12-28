@@ -143,11 +143,14 @@ Limits: 15 answers a day for each member and 300 for everybody together (`worker
 
 - **Passwords** are stored with scrypt (N 2^15, r 8, p 3) and a salt of their own. Hashes from before 0.18.0 are renewed at the next login. Going back to 0.17.0 would lock out everybody whose hash was renewed. Very common passwords are refused. A login takes equally long for an address that does not exist.
 - **The second step** is a code from an authenticator app (RFC 6238), in `worker/src/two.ts`. Its secret is encrypted, each code works once, and there are 8 recovery codes. A link for a new password does not get around it. The owner can switch it off for a member who lost their phone, and a new `OWNER_CODE` does that for the owner.
-- **Invites.** A code of the owner works for any number of people until it is disabled. A member gets personal links (3, or the number the owner sets), each for one person and 14 days. They are in the same table, `invite_code`, with the member in `maker`. A link stops working when it is used, when its maker is paused or leaves, and when the owner sets the number to none. Members never enter the address of a friend, and they see only that a link was used, not by whom.
+- **Joining.** With emails on, nobody needs a code: `door()` in `worker/src/hub.ts` says whether a place is free. The places are `MAX_PEOPLE` minus accounts minus everybody on the waiting list. Each address is confirmed with a code. The page answers the same for an address that has an account already, and only its mailbox learns that. All sign-ups together are limited to 200 emails a day.
+- **Waiting list.** The table `wait` holds confirmed addresses. When a place is free, `offer()` keeps it for the first person for 7 days and sends a link that works only with that address. A place that nobody takes goes to the next person, and that address is deleted. Everybody can leave with a link in the email.
+- **Invites**, while emails are off. A code of the owner works for any number of people until it is disabled. A member gets personal links (3, or the number the owner sets), each for one person and 14 days. They are in the same table, `invite_code`, with the member in `maker`. A link stops working when it is used, when its maker is paused or leaves, and when the owner sets the number to none. Members never enter the address of a friend, and they see only that a link was used, not by whom.
 - **Unused accounts** are deleted after two years, a month after a warning. That happens only while emails are on.
 - **Sessions** are random tokens in a cookie that scripts cannot read (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`). Only a keyed hash is stored.
 - **Requests that change something** must come from the app's own address and be JSON.
 - **Limits** on logins, codes and passwords are kept in the database, so they hold after a restart.
+- **Automatic emails** are all in `web/src/lib/system.ts`: 13 of them, for joining and for every day. The administration page lists them, shows them and sends them to the owner as a test. They hold no health data and name no tracker that somebody connected. The welcome and the reminder go out once (`hello_at`, `nudge_at`).
 - **Emails** are off until the owner switches them on. Then a new address is confirmed with 6 digits (30 minutes, 5 tries). A link for a new password works once, for one hour, and is sent only to confirmed addresses. For others, the owner helps.
 - **Emails of the owner** go to every member with a confirmed address (what they have to know), only to those who asked for news, or to one member. The look is in `web/src/lib/letter.ts`, used by the server and by the preview. News can be stopped with a link in the email, without a login, and with one click in mail apps (RFC 8058). The table `letter` keeps the text and how many got it, never who. An answer that got lost does not send anything twice.
 - **The owner** needs the password again for the administration page, which locks after an hour. There is no way in it to see health data. Whoever has the owner's Cloudflare account could open the databases, and the privacy policy says so.
@@ -175,6 +178,7 @@ All answers are JSON. Errors are `{ "error": "a sentence for the person" }`. The
 | `POST /api/coach`, `chat`, `GET /api/job/<id>` | The coach, and its answer while it is written |
 | `/api/admin`, `/api/admin/...` | The administration page, for the owner only |
 | `GET`, `POST /api/tracker` | The connected tracker: connect, sync now, disconnect |
+| `GET /api/door`, `POST /api/auth/wait`, `/api/wait-off` | Whether a place is free, joining the waiting list, leaving it |
 | `POST /api/news`, `/api/news-off` | News by email: on or off in the app, and off from an email |
 | `GET`, `POST /api/invites` | The personal invites of a member: list, make, cancel |
 | `POST /api/oops` | A fault on somebody's phone, without what was on the screen |
@@ -205,6 +209,7 @@ Secrets are typed in the Cloudflare dashboard: `OWNER_EMAIL`, `OWNER_CODE` (8 le
 |---|---|
 | `api.py` | Accounts, consent, limits, that nobody sees another member's data |
 | `two.py`, `uitwo.py` | The second login step, password hashes, unused accounts, public pages |
+| `door.py`, `uidoor.py` | Joining without a code, the waiting list and the automatic emails |
 | `mail.py` | Codes and links by email |
 | `stats.py` | Statistics, the debug log, going back in time |
 | `owner.py` | The administration page, the key and the models |

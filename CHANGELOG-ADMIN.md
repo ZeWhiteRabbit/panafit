@@ -2,6 +2,15 @@
 
 Written by `tools/changelog.py` from `web/src/lib/admin-versions.json`. Change that file, not this one.
 
+## 1.4.0 · 2026-12-28
+**Automatic emails and a waiting list**
+
+- Joining: how many places are taken, and the waiting list. Free places are offered by themselves, in order
+- With emails on, nobody needs an invite code. While emails are off, codes work as before
+- Emails: a list of all automatic emails, when each one is sent and how it looks
+- Send yourself one of them, or all of them, as a test. That works before you switch emails on
+- Members no longer see trackers other than Garmin, unless you open one on the Overview page
+
 ## 1.3.0 · 2026-12-27
 **Write to your members**
 

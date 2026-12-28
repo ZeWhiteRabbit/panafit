@@ -4,9 +4,9 @@ Train hard on the right days. PanaFit is a calm web app that turns the health da
 
 - **Free and open source**, without ads or subscriptions. Nobody makes a profit with it.
 - **Private.** Each member has a separate database in the EU. AI is off until you turn it on, and it never gets your name.
-- **Early.** A closed beta with 25 places. Trackers cannot connect by themselves yet: that is what is being built now, see the [roadmap](ROADMAP.md).
+- **Early.** A free beta with 25 places, for people with a Garmin. No code is needed, and when the places are taken there is a waiting list. The Garmin of a member can connect as soon as Garmin has approved PanaFit.
 
-[About PanaFit](https://www.panalabs.xyz/panafit/) · [Ask for an invite code](mailto:panafit-info@panalabs.xyz) · [What is new](CHANGELOG.md) · [Take part](CONTRIBUTING.md)
+[About PanaFit](https://www.panalabs.xyz/panafit/) · [Join the beta](https://panafit.panalabs.xyz/#create) · [What is new](CHANGELOG.md) · [Take part](CONTRIBUTING.md)
 
 ## Try it on your computer
 You need Node 22 or newer. Nothing leaves your computer, and all people and numbers are made up.

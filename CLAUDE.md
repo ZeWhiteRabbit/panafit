@@ -37,7 +37,7 @@ Keys, tokens, passwords, real tracker exports, debug files, real people. `tools/
 ## Words
 PanaFit works with health data in general. Brand names of trackers appear where somebody picks their own, and all are treated alike. The one exception is the line "With data from …" (`From` in `web/src/components/head.tsx`): services like Garmin require it below the title of every page that shows their data or something made from it. Never remove it.
 
-The names are written PanaLabs and PanaFit, in one word with two capitals. Later apps follow the pattern: PanaTravel, PanaFinance. Addresses, repositories and code stay in small letters.
+The names are written PanaLabs and PanaFit, in one word with two capitals. Later apps follow the pattern: PanaTrips, PanaFinance. Addresses, repositories and code stay in small letters.
 
 ## Documents
 `docs/` holds copies of the guides that also exist as Claude documents. Change both together.

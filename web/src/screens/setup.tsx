@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Ban, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, ExternalLink, EyeOff, Flag, Hand, HeartPulse, KeyRound, LifeBuoy, MailCheck, Moon, Ruler, ShieldCheck, Smile, Sparkles, Target, UserRoundPlus, Watch as WatchIcon, type LucideIcon } from "lucide-react"
+import { Ban, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, ExternalLink, EyeOff, Flag, Hand, HeartPulse, KeyRound, LifeBuoy, MailCheck, Moon, Ruler, ShieldCheck, Smile, Sparkles, Target, UserRoundPlus, Users, Watch as WatchIcon, type LucideIcon } from "lucide-react"
 import { Card, Quiet, Row, SportIcon } from "@/components/kit"
 import { TONE, useBar, type Tone } from "@/components/head"
 import { Tip } from "@/components/ui/tip"
@@ -11,7 +11,7 @@ import { APP, call, demo, openTrackers, returned, say, setMe, useMe, who, type M
 import policy from "@/privacy.html?raw"
 import terms from "@/terms.html?raw"
 import { Sheet } from "@/components/ui/drawer"
-import { HELP, SOURCE } from "@/lib/links"
+import { HELP, INFO, SOURCE } from "@/lib/links"
 import { bmi, healthy, words } from "@/lib/body"
 import { EXPORTS, SERVICES, trackerName, type Found } from "@/lib/sources"
 import { get, load, refresh, save, setWeight, starter, useStore } from "@/lib/store"
@@ -52,7 +52,7 @@ function Step({ n, icon, back, title, sub, children, foot, onSubmit }: { n?: num
   )
 }
 const go = (s: string) => { location.hash = s }
-const mail = { to: "", invite: "", reset: "", pin: "", ask: false }      // the address in use, kept between the screens
+const mail = { to: "", invite: "", reset: "", pin: "", place: "", list: false, ask: false }      // the address in use, kept between the screens
 
 /** A small picture of the app itself, with example numbers. */
 function Peek() {
@@ -74,27 +74,66 @@ function Welcome() {
       <div className="flex items-center gap-2.5"><Mark size={40} /><span className="text-[24px] font-semibold tracking-[-0.3px]">{APP}</span></div>
       <div className="grid grow content-center"><Peek /></div>
       <div className="text-center"><h1 className="text-[32px] leading-[1.12] text-balance">Your tracker data, turned into a plan</h1><p className="mt-2.5 text-base">See how you are doing, and what to do next.</p></div>
-      <div className="mx-auto grid w-full max-w-[400px] gap-3">{mail.invite && <p role="status" className="flex items-center justify-center gap-2 font-semibold"><Check aria-hidden className="size-5" />You are invited. Your code is filled in</p>}<a href="#create" className={cn(b, "bg-white text-[#3d23c4]")}>Create account</a><a href="#login" className={cn(b, "bg-[#4429cf] text-white")}>Log in</a><p className="mt-0.5 text-center text-sm leading-relaxed">Private beta, by invitation<br />Your data is private and stored in the EU<br /><a href={SOURCE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open source, on GitHub</a></p></div>
+      <div className="mx-auto grid w-full max-w-[400px] gap-3">{mail.invite && <p role="status" className="flex items-center justify-center gap-2 font-semibold"><Check aria-hidden className="size-5" />You are invited</p>}{mail.place && <p role="status" className="flex items-center justify-center gap-2 font-semibold"><Check aria-hidden className="size-5" />Your place is ready</p>}<a href="#create" className={cn(b, "bg-white text-[#3d23c4]")}>Create account</a><a href="#login" className={cn(b, "bg-[#4429cf] text-white")}>Log in</a><p className="mt-0.5 text-center text-sm leading-relaxed">Free beta for people with a Garmin<br />Your data is private and stored in the EU<br /><a href={SOURCE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open source, on GitHub</a></p></div>
     </main>
   )
 }
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+type Door = { door: "open" | "full" | "off" | "code"; list: boolean; places: number }
+/** Email, typed twice. */
+function useEmail(clear: () => void) {
+  const [v, setV] = React.useState({ email: mail.to, again: mail.to }), differ = v.again.trim() !== "" && !same(v.email, v.again), email = v.email.trim()
+  const on = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: e.target.value }); clear() } }), box = { type: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false, placeholder: "you@example.com" }
+  const why = !email ? "Enter your email." : !v.again.trim() ? "Type your email a second time." : differ ? "The two email addresses are not the same. Check both." : ""
+  const fields = <Card><Field label="Email"><Input id="email" autoComplete="email" {...box} {...on("email")} /></Field><Field label="Email again"><Input id="again" autoComplete="off" {...box} {...on("again")} aria-invalid={differ} /></Field>
+    <p role="status" className="flex items-center gap-1.5 text-[15px] font-semibold text-good-foreground empty:hidden">{v.again.trim() && !differ && /^\S+@\S+\.\S{2,}$/.test(email) ? <><Check aria-hidden className="size-5" />Both are the same</> : null}</p></Card>
+  return { email, why, fields }
+}
+const GARMIN = "The beta is for people with a Garmin watch or band."
+/** Whether there is a place decides what somebody sees: the account, or the waiting list. A kept place, from the waiting list, always opens the account. */
 function Create() {
-  const [v, setV] = React.useState({ email: mail.to, again: mail.to, invite: mail.invite }), s = useSend(), differ = v.again.trim() !== "" && !same(v.email, v.again)
-  const on = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: e.target.value }); s.setErr("") } }), box = { type: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false, placeholder: "you@example.com" }
-  const next = () => {
-    if (!v.email.trim()) return s.setErr("Enter your email."); if (!v.again.trim()) return s.setErr("Type your email a second time."); if (differ) return s.setErr("The two email addresses are not the same. Check both."); if (!v.invite.trim()) return s.setErr("Enter your invite code.")
-    s.send(async () => { const a = { email: v.email.trim(), invite: v.invite.trim() }; const r = await call("/api/auth/check", a); Object.assign(mail, { to: a.email, invite: a.invite, pin: "", ask: !!r.pin }); go(r.pin ? "code" : "password") })
-  }
+  const [d, setD] = React.useState<Door | null>(null), [bad, setBad] = React.useState("")
+  React.useEffect(() => { call("/api/door").then((x) => { mail.list = x.list; setD(x) }).catch((e) => setBad(say(e))) }, [])
+  if (!d) return <Step icon={UserRoundPlus} n={1} back="welcome" title="Create your account" foot={bad ? <Button onClick={() => location.reload()}>Try again</Button> : null}><Err>{bad}</Err></Step>
+  return !mail.place && (d.door === "full" || d.door === "off") ? <Waiting d={d} /> : <NewAccount coded={d.door === "code"} />
+}
+function NewAccount({ coded }: { coded: boolean }) {
+  const [invite, setInvite] = React.useState(mail.invite), [ask, setAsk] = React.useState(coded), s = useSend(), { email, why, fields } = useEmail(() => s.setErr(""))
+  const next = () => (why ? s.setErr(why) : ask && !invite.trim() ? s.setErr(coded ? "Enter your invite code." : "Enter your code from Cloudflare.")
+    : s.send(async () => { const a = { email, invite: ask ? invite.trim() : "", place: mail.place }; const r = await call("/api/auth/check", a); if (r.code) return setAsk(true); Object.assign(mail, { to: a.email, invite: a.invite, pin: "", ask: !!r.pin }); go(r.pin ? "code" : "password") }))
   return (
-    <Step icon={UserRoundPlus} n={1} back="welcome" title="Create your account" sub="Your email is your login, so please type it twice." onSubmit={next} foot={<><Button type="submit" disabled={s.busy}>Continue</Button><Button asChild variant="ghost"><a href="#login">I already have an account</a></Button></>}>
-      <Card><Field label="Email"><Input id="email" autoComplete="email" {...box} {...on("email")} /></Field><Field label="Email again"><Input id="again" autoComplete="off" {...box} {...on("again")} aria-invalid={differ} /></Field>
-        <p role="status" className="flex items-center gap-1.5 text-[15px] font-semibold text-good-foreground empty:hidden">{v.again.trim() && !differ && /^\S+@\S+\.\S{2,}$/.test(v.email.trim()) ? <><Check aria-hidden className="size-5" />Both are the same</> : null}</p></Card>
-      <Card><Field label="Invite code"><Input id="invite" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={12} placeholder="XXXX-XXXX" className="text-lg font-semibold tracking-[2px] uppercase placeholder:font-normal" {...on("invite")} /></Field></Card>
-      <Err>{s.err}</Err>
-      {demo && <Quiet className="px-1.5">This is a preview: use any address, and any 8 letters or numbers as the invite code. Nothing leaves this browser.</Quiet>}
+    <Step icon={UserRoundPlus} n={1} back="welcome" title="Create your account" sub={mail.place ? "Your place is waiting. Use the address that was on the waiting list." : "Your email is your login, so please type it twice."} onSubmit={next} foot={<><Button type="submit" disabled={s.busy}>Continue</Button><Button asChild variant="ghost"><a href="#login">I already have an account</a></Button></>}>
+      {fields}
+      {ask && <Card><Field label={coded ? "Invite code" : "Your code from Cloudflare"}><Input id="invite" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={12} placeholder="XXXX-XXXX" className="text-lg font-semibold tracking-[2px] uppercase placeholder:font-normal" value={invite} onChange={(e) => { setInvite(e.target.value); s.setErr("") }} /></Field></Card>}
+      <Quiet className="px-1.5">{GARMIN}</Quiet><Err>{s.err}</Err>
+      {demo && <Quiet className="px-1.5">This is a preview: use any address. Nothing leaves this browser.</Quiet>}
     </Step>
   )
+}
+/** No place is free: an address on the list, confirmed with a code. */
+function Waiting({ d }: { d: Door }) {
+  const s = useSend(), { email, why, fields } = useEmail(() => s.setErr("")), title = d.door === "off" ? "Nobody can join right now" : "The beta is full"
+  const back = <Button asChild variant="ghost"><a href="#login">I already have an account</a></Button>
+  if (!d.list) return <Step icon={Users} back="welcome" title={title} sub="We are not taking new members at the moment." foot={back}><Card><p>Write to <a className="font-semibold text-link wrap-anywhere" href={"mailto:" + INFO}>{INFO}</a>, and we tell you when that changes.</p></Card></Step>
+  return (
+    <Step icon={Users} back="welcome" title={title} sub={d.door === "off" ? "Join the waiting list, and we write to you when it opens again." : `All ${d.places} places are taken. Join the waiting list, and we write to you when one is free.`} onSubmit={() => (why ? s.setErr(why) : s.send(async () => { await call("/api/auth/wait", { email }); mail.to = email; go("wait") }))} foot={<><Button type="submit" disabled={s.busy}>Join the waiting list</Button>{back}</>}>
+      {fields}<Quiet className="px-1.5">{GARMIN} We use your address only for the waiting list, and you can leave it with a link in every email.</Quiet><Err>{s.err}</Err>
+    </Step>
+  )
+}
+function WaitCode() {
+  const [ok, setOk] = React.useState<{ line?: number } | null>(null), a = { email: mail.to }, { pin, s, fields, More } = usePin(() => call("/api/auth/wait", a))
+  if (ok) return <Step icon={Check} title="You are on the list" sub={<>We write to <b className="font-semibold wrap-anywhere">{mail.to}</b> as soon as a place is free.</>} foot={<Button asChild><a href="#welcome">Done</a></Button>}><Card>{ok.line ? <p>You are number <b className="font-semibold">{ok.line}</b> in the line.</p> : <p>Your address is on the waiting list.</p>}<p>Your place is then kept for a week. There is nothing else to do now.</p></Card></Step>
+  return (
+    <Step icon={MailCheck} back="create" title="Check your email" sub={<>We sent a code to <b className="font-semibold wrap-anywhere">{mail.to}</b></>} foot={<><Button type="submit" disabled={s.busy}>Join the waiting list</Button>{More}</>}
+      onSubmit={() => (pin.length < 6 ? s.setErr("Enter the 6 digits from the email.") : s.send(async () => setOk(await call("/api/auth/wait", { ...a, pin }))))}>{fields}</Step>
+  )
+}
+/** From the link in an email of the waiting list. */
+export function WaitOff({ code }: { code: string }) {
+  const s = useSend(), [ok, setOk] = React.useState(false)
+  return <main className="mx-auto grid min-h-dvh max-w-[480px] content-center gap-4 px-5"><h1 className="text-[30px] leading-tight">{ok ? "You are off the list" : "Leave the waiting list?"}</h1><p>{ok ? "We deleted your address. You can join again at any time." : "We then delete your address, and a place that is kept for you goes to the next person."}</p><Err>{s.err}</Err>
+    {ok ? <Button onClick={() => { location.hash = "welcome"; location.reload() }}>Open PanaFit</Button> : <Button disabled={s.busy} onClick={() => s.send(async () => { await call("/api/wait-off", { t: code }); setOk(true) })}>Leave the list</Button>}</main>
 }
 /** Six digits from an email. again: sends a new code. */
 export function usePin(again: () => Promise<unknown>) {
@@ -105,7 +144,7 @@ export function usePin(again: () => Promise<unknown>) {
   return { pin, s, fields, More }
 }
 function MailCode() {
-  const a = { email: mail.to, invite: mail.invite }, { pin, s, fields, More } = usePin(() => call("/api/auth/check", a))
+  const a = { email: mail.to, invite: mail.invite, place: mail.place }, { pin, s, fields, More } = usePin(() => call("/api/auth/check", a))
   return (
     <Step icon={MailCheck} n={1} back="create" title="Check your email" sub={<>We sent a code to <b className="font-semibold wrap-anywhere">{mail.to}</b></>} foot={<><Button type="submit" disabled={s.busy}>Continue</Button>{More}</>}
       onSubmit={() => (pin.length < 6 ? s.setErr("Enter the 6 digits from the email.") : s.send(async () => { await call("/api/auth/pin", { ...a, pin }); mail.pin = pin; go("password") }))}>
@@ -130,7 +169,7 @@ export function useTwice() {
 const Keep = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Tick on={on} set={set} title="Keep me signed in" text="On this device, for 90 days. Turn this off on a shared device." />
 function Password() {
   const { w, why, fields } = useTwice(), [keep, setKeep] = React.useState(true), [ok, setOk] = React.useState(false), [news, setNews] = React.useState(false), s = useSend()
-  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm the terms of use and the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, pin: mail.pin, password: w, policy: ok, remember: keep, news }); Object.assign(mail, { to: "", invite: "", pin: "", ask: false }) }))
+  const next = () => (why ? s.setErr(why) : !ok ? s.setErr("Confirm the terms of use and the privacy policy.") : s.send(async () => { await call("/api/auth/join", { email: mail.to, invite: mail.invite, place: mail.place, pin: mail.pin, password: w, policy: ok, remember: keep, news }); Object.assign(mail, { to: "", invite: "", pin: "", place: "", ask: false }) }))
   return (
     <Step icon={KeyRound} n={2} back="create" title="Choose a password" sub={`For ${mail.to}`} onSubmit={next} foot={<Button type="submit" disabled={s.busy}>Create account</Button>}>
       <input type="email" autoComplete="username" value={mail.to} readOnly hidden />
@@ -362,13 +401,13 @@ export function Trackers() {
       {sure ? <><p className="text-[15px]">{l.service === "garmin" ? "PanaFit then forgets your key. The data you already have stays. Delete the key at Garmin too." : `PanaFit then gives its access back to ${HOW[l.service]?.at ?? name}. The data you already have stays.`}</p><div className="grid grid-cols-2 gap-3"><Button disabled={s.busy} onClick={() => send({ off: true })}>Disconnect</Button><Button type="button" variant="secondary" onClick={() => setSure(false)}>Keep it</Button></div></>
         : <div className="grid grid-cols-2 gap-3"><Button type="button" variant="secondary" disabled={s.busy || l.busy} onClick={() => send({ sync: true })}>Sync now</Button><Button type="button" variant="ghost" onClick={() => setSure(true)}>Disconnect</Button></div>}</Card>
   )
-  const on = SERVICES.find((x) => x.id === (pick || (l?.bad ? l.service : ""))), last = open.length ? open.length === SERVICES.length ? "" : "The others follow one by one." : "No tracker can connect yet. Until then you can type in your sleep, weight and drinks."
+  const on = SERVICES.find((x) => x.id === (pick || (l?.bad ? l.service : ""))), shown = SERVICES.filter((x) => x.id === "garmin" || open.includes(x.id)), last = open.includes("garmin") ? "" : "The beta is for people with a Garmin. It can connect as soon as Garmin has approved PanaFit. Until then you can type in your sleep, weight and drinks."      // the other services are built, and appear only once the owner opens them
   return (
     <>
       {NOT[returned.why] && !pick && <Warn>{NOT[returned.why]}</Warn>}
       {l?.bad && now && <Warn>{now.id === "garmin" ? "Garmin no longer accepts your key. It may have expired." : `${HOW[now.id]?.at ?? now.name} no longer lets PanaFit read your ${now.name} data. Connect again to go on.`} Your data is still here.</Warn>}
-      <ul className="grid gap-px overflow-hidden rounded-3xl" aria-label="Trackers">{SERVICES.map((x) => {
-        const can = open.includes(x.id), body = <><span className="min-w-0 grow text-left"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span>{can ? <ChevronRight aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform", on?.id === x.id && "rotate-90")} /> : <span className="shrink-0 text-[15px] text-muted-foreground">Planned</span>}</>
+      <ul className="grid gap-px overflow-hidden rounded-3xl" aria-label="Trackers">{shown.map((x) => {
+        const can = open.includes(x.id), body = <><span className="min-w-0 grow text-left"><span className="block font-semibold">{x.name}</span><span className="block text-[15px] text-muted-foreground">{x.about}</span></span>{can ? <ChevronRight aria-hidden className={cn("size-5 shrink-0 text-muted-foreground transition-transform", on?.id === x.id && "rotate-90")} /> : <span className="shrink-0 text-[15px] text-muted-foreground">Waits for approval</span>}</>
         return <li key={x.id} className="bg-card">{can ? <button type="button" aria-expanded={on?.id === x.id} onClick={() => { setPick(on?.id === x.id ? "" : x.id); s.setErr("") }} className="flex min-h-16 w-full items-center gap-3 px-4.5 py-2.5 focus-visible:-outline-offset-3">{body}</button> : <div className="flex min-h-16 items-center gap-3 px-4.5 py-2.5">{body}</div>}</li>
       })}</ul>
       {on && open.includes(on.id) && (on.id === "garmin" ? <Card><h2 className="text-lg">Connect your Garmin</h2>
@@ -402,8 +441,9 @@ export function Setup() {
   const m = useMe(), [h, setH] = React.useState(location.hash.slice(1))
   React.useEffect(() => { const f = () => setH(location.hash.slice(1)); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f) }, [])
   React.useEffect(() => { const x = /^invite-([\w-]+)$/.exec(h); if (x) { mail.invite = x[1].toUpperCase().replace(/^(.{4})-?(.{4})$/, "$1-$2"); history.replaceState(null, "", "#welcome"); setH("welcome") }
+    const z = /^place-([0-9a-f]{40})$/.exec(h); if (z) { mail.place = z[1]; history.replaceState(null, "", "#welcome"); setH("welcome") }
     const y = /^reset-([\w-]+)$/.exec(h); if (y) { mail.reset = y[1].toUpperCase(); history.replaceState(null, "", "#reset"); setH("reset") } }, [h])
-  if (!m) return h === "create" ? <Create /> : h === "code" ? (mail.to && mail.ask ? <MailCode /> : <Create />) : h === "password" ? (mail.to && mail.invite && (mail.pin || !mail.ask) ? <Password /> : <Create />) : h === "login" ? <Login /> : h === "forgot" ? <Forgot /> : h === "reset" ? <Reset key={mail.reset} /> : /^reset-/.test(h) ? null : <Welcome />
+  if (!m) return h === "create" ? <Create /> : h === "code" ? (mail.to && mail.ask ? <MailCode /> : <Create />) : h === "wait" ? (mail.to ? <WaitCode /> : <Create />) : h === "password" ? (mail.to && (mail.pin || (mail.invite && !mail.ask)) ? <Password /> : <Create />) : h === "login" ? <Login /> : h === "forgot" ? <Forgot /> : h === "reset" ? <Reset key={mail.reset} /> : /^reset-/.test(h) ? null : <Welcome />
   const i = ORDER.indexOf(h), at = i >= 0 && i <= MAX[m.step] ? h : START[m.step]
   return ({ about: <About key="a" />, consent: <Consent key="b" />, body: <Body key="h" />, goal: <Goal key="d" />, sports: <Sports key="e" />, plan: <FirstPlan key="f" />, watch: <Watch key="g" />, policy: <Policy key="p" /> } as Record<string, React.ReactElement>)[at]
 }

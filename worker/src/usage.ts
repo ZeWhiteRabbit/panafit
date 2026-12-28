@@ -62,7 +62,7 @@ export class Usage {
     })
     const alias = new Map(this.db.rows("SELECT code,label,maker FROM invite_code").map((r) => [r.code, r.maker === null ? r.label || r.code : FROM])), codes = new Map<string | null, { t: string; n: number; done: number; active: number }>()
     for (const r of who) {
-      const t = alias.get(r.invite) ?? r.invite ?? "?", k = t === FROM ? FROM : r.invite, c = codes.get(k) ?? { t, n: 0, done: 0, active: 0 }
+      const t = r.invite ? alias.get(r.invite) ?? r.invite : "Without a code", k = t === FROM ? FROM : r.invite, c = codes.get(k) ?? { t, n: 0, done: 0, active: 0 }
       c.n++; c.done += r.done_at ? 1 : 0; c.active += active.has(r.id) ? 1 : 0; codes.set(k, c)
     }
     return { steps, time: middle(done.map((r) => r.done_at! - r.created!)), right: n("on:right"), wrong: n("on:wrong"), deleted: n("on:deleted"), ai: done.length >= FEW ? [done.filter((r) => r.ai).length, done.length] : null, codes: [...codes.values()].sort((a, b) => b.n - a.n) }

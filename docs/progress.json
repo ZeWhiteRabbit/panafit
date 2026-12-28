@@ -14,7 +14,7 @@
   },
   {
    "id": "beta",
-   "name": "Closed beta",
+   "name": "Beta",
    "text": "25 people use it, and what they say decides what comes next."
   },
   {
@@ -160,6 +160,20 @@
    "title": "Let somebody from outside test the security"
   },
   {
+   "id": "system-mail",
+   "goal": "beta",
+   "state": "done",
+   "who": "claude",
+   "title": "Automatic emails for joining and for every day, each one testable"
+  },
+  {
+   "id": "open-beta",
+   "goal": "beta",
+   "state": "done",
+   "who": "claude",
+   "title": "Join without an invite code, 25 places, and a waiting list"
+  },
+  {
    "id": "garmin",
    "goal": "data",
    "state": "now",
@@ -176,18 +190,18 @@
   {
    "id": "fitbit",
    "goal": "data",
-   "state": "now",
+   "state": "later",
    "who": "owner",
    "title": "Fitbit and Pixel Watch",
-   "note": "Built and tested with made-up data. Needs PanaFit's keys from Google, then a test with a real watch"
+   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
   },
   {
    "id": "second",
    "goal": "data",
-   "state": "now",
+   "state": "later",
    "who": "owner",
    "title": "Galaxy",
-   "note": "Uses the same connection as Fitbit, through the Google Health app on the phone. Built, and not yet tried with a real watch"
+   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
   },
   {
    "id": "csv",
@@ -207,18 +221,18 @@
   {
    "id": "polar",
    "goal": "data",
-   "state": "now",
+   "state": "later",
    "who": "owner",
    "title": "Polar",
-   "note": "Built and tested with made-up data. Needs PanaFit's keys from Polar, then a test with a real watch"
+   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
   },
   {
    "id": "withings",
    "goal": "data",
-   "state": "now",
+   "state": "later",
    "who": "owner",
    "title": "Withings",
-   "note": "Built and tested with made-up data. Up to 10 people without a review, and never with AI, because Withings does not allow it"
+   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
   },
   {
    "id": "oura",

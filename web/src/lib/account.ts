@@ -37,19 +37,20 @@ export const say = (e: unknown) => (e instanceof Say ? e.message : "Something we
 export const ageOf = (y: number, m: number, d: number) => { const t = new Date(); return t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0) }
 
 // ---- the preview's pretend server: everything stays in this browser, nothing is sent
-const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }, EVERY = ["galaxy", "garmin", "fitbit", "polar", "withings"]
+const K = "panafit.me", keep = (m: Me | null) => { try { m ? localStorage.setItem(K, JSON.stringify(m)) : localStorage.removeItem(K) } catch { /* private window */ } setMe(m); return { me: m } }, EVERY = ["garmin"]
 let guests: { code: string; made: number; until: number }[] = []
 async function pretend(path: string, b: any = {}): Promise<any> {
   await new Promise((f) => setTimeout(f, 250))
   const m = me, [p, q] = path.split("?")
-  if (p === "/api/me") { let s: Me | null = null; try { s = JSON.parse(localStorage.getItem(K) ?? "null"); if (s) s.invites = 3 } catch { /* private window */ } setMe(s); return { me: s } }
+  if (p === "/api/me") { let s: Me | null = null; try { s = JSON.parse(localStorage.getItem(K) ?? "null"); if (s) s.invites = null } catch { /* private window */ } setMe(s); return { me: s } }
   const mailOk = (e: string) => { if (!/^\S+@\S+\.\S{2,}$/.test(e ?? "")) throw new Say("That does not look like an email address.") }, passOk = (x: string) => { if ((x ?? "").length < 10) throw new Say("Use at least 10 characters for your password.") }
   if (p === "/api/auth/pin") return {}
+  if (p === "/api/door") return { door: "open", list: true, places: 25 }
   if (p === "/api/auth/check" || p === "/api/auth/join") {
-    mailOk(b.email); if (String(b.invite).replace(/\W/g, "").length !== 8) throw new Say("That invite code is not valid. Check it, or ask the person who gave it to you.")
+    mailOk(b.email)
     if (p.endsWith("check")) return { pin: true }
     passOk(b.password); if (!b.policy) throw new Say("Confirm the terms of use and the privacy policy.")
-    return keep({ email: b.email, name: null, username: null, dob: null, age: null, health: false, ai: false, aiWeight: false, aiReady: true, step: "about", watch: false, history: false, owner: true, invites: 3, mail: true, emailOk: true, news: !!b.news })
+    return keep({ email: b.email, name: null, username: null, dob: null, age: null, health: false, ai: false, aiWeight: false, aiReady: true, step: "about", watch: false, history: false, owner: true, invites: null, mail: true, emailOk: true, news: !!b.news })
   }
   if (p === "/api/auth/login" || p === "/api/auth/reset") { mailOk(b.email); throw new Say("The preview keeps no accounts after you sign out. Choose Create account instead.") }
   if (p === "/api/auth/ask") { mailOk(b.email); return { mail: true } }

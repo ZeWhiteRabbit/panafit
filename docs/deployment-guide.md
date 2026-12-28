@@ -92,20 +92,23 @@ Do this only if the domain does not receive email somewhere else. It would cut o
 | --- | --- |
 | `contact@panalabs.xyz` | PanaLabs, ideas for apps |
 | `panafit@panalabs.xyz` | Privacy and everything else. Also the sender of the app's emails |
-| `panafit-info@panalabs.xyz` | Questions and invite codes |
+| `panafit-info@panalabs.xyz` | Questions before somebody joins |
 | `panafit-support@panalabs.xyz` | Help with the app |
 
 4. Send a test to each one from another account. When you answer, your own address is the sender, not the one above.
 
 ### Send: codes and new passwords, 5 dollars a month
 
-Cloudflare sends emails to members only with the **Workers Paid** plan, which starts at 5 dollars a month and includes 3,000 emails. Without it, the app works too: an invite code is enough to join, and you send a link to those who forget their password.
+Cloudflare sends emails to members only with the **Workers Paid** plan, which starts at 5 dollars a month and includes 3,000 emails. Without it, the app works too, but only people with an invite code from you can join, and you send a link to those who forget their password. With emails on, everybody can join without a code until the 25 places are taken. After that there is a waiting list.
 
 1. Under **Workers & Pages > Plans**, choose Workers Paid.
 2. Open **Compute > Email Service > Email Sending > Onboard Domain** and choose panalabs.xyz.
-3. In the app, open **Administration > Overview** and switch on **Emails to members**. You get a test email first.
+3. In the app, open **Administration > Emails** and press **Send me all 13 as a test**. Look at them in your mailbox, also in the spam folder.
+4. Open **Administration > Overview** and switch on **Emails to members**. From then on, everybody can join.
 
 ## Part 4: Trackers with a login (optional)
+
+The beta is only for people with a Garmin, so skip this part. The other trackers are built, and members see one only after you open it.
 
 Each company gives PanaFit its own name and password, once and for free. The redirect address is always the same: `https://panafit.panalabs.xyz/api/tracker/back`
 
@@ -145,7 +148,9 @@ With the secrets in place, you see the tracker in the app, and members do not. C
 
 Both offer a login, and PanaFit does not use it. Oura wants deleted data to be gone within 72 hours, and Cloudflare's backups keep it for up to 30 days. WHOOP allows no lasting copy of the data. Write to them first if you want to add them.
 
-## Before you invite anyone
+## Before you switch emails on
+
+From that moment, everybody can join.
 
 - [ ] The System page says that data is kept in the EU
 - [ ] You logged a glass of water, closed the app, and it is still there

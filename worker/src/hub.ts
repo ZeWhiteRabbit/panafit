@@ -4,7 +4,8 @@ import { ADMIN, ADMINS, APP, DAY, Db, POLICY, Refuse, VERSION, VERSIONS, inside,
 import { tooCommon } from "./common"
 import { SYSTEM, anonymous, stream, type Said } from "./ai"
 import type { Restore, Marks } from "./keeper"
-import { deliver, idleMail, pinMail, resetMail, why } from "./mail"
+import { deliver, why } from "./mail"
+import { AUTO, goneMail, idleMail, knownMail, nudgeMail, passwordMail, pinMail, placeMail, resetMail, trackerMail, twoMail, waitMail, welcomeMail } from "../../web/src/lib/system"
 import { WHY, greeting, wrong, type Letter } from "../../web/src/lib/letter"
 import { MEMBER_STEP, type Helper } from "./member"
 import { day as num, iso, isNum, one as words, weekday } from "./num"
@@ -44,8 +45,12 @@ const STEPS = [[
   "CREATE TABLE letter(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, sent INTEGER NOT NULL, failed INTEGER NOT NULL)",      // what the owner wrote, and to how many. Never to whom
 ], [
   "ALTER TABLE person ADD COLUMN ai_shut TEXT",                      // the service whose data is here and must not go to an AI, whatever the person allowed
+], [
+  // the welcome email and the reminder to finish the setup: each goes out once. Who had finished before gets no welcome any more
+  "ALTER TABLE person ADD COLUMN hello_at INTEGER", "ALTER TABLE person ADD COLUMN nudge_at INTEGER", "UPDATE person SET hello_at=done_at WHERE done_at IS NOT NULL",
+  "CREATE TABLE wait(email TEXT PRIMARY KEY, at INTEGER NOT NULL, until INTEGER) WITHOUT ROWID",      // the waiting list: only confirmed addresses. until: a place is kept for them until then
 ]]
-type Person = { ai_shut: string | null; id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; news_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
+type Person = { hello_at: number | null; ai_shut: string | null; id: string; email: string; created: number; password: string; name: string | null; dob: string | null; username: string | null; profile_at: number | null; policy: string; policy_at: number; invite: string | null; health_at: number | null; ai: number; ai_at: number | null; ai_weight: number; ai_weight_at: number | null; ai_patterns: number; ai_patterns_at: number | null; goal_at: number | null; plan_at: number | null; watch_at: number | null; watch: string | null; watch_bad: number | null; history_at: number | null; two: string | null; two_new: string | null; two_last: number | null; two_codes: string | null; idle_at: number | null; news_at: number | null; done_at: number | null; seen: number | null; paused_at: number | null; sunday: string | null; email_at: number | null }
 type O = Record<string, any>
 type Job = { at: number; done: boolean; person: string; text?: string; error?: string; truncated?: boolean; chat?: number }
 type Ask = { req: Request; path: string; ip: string; q: URLSearchParams; j: O; who?: string }
@@ -53,11 +58,11 @@ type Ask = { req: Request; path: string; ip: string; q: URLSearchParams; j: O; w
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"                   // without the ones people mix up
 const EASY = ["password", "passwort", "qwertyuiop", "1234567890", "0123456789", "iloveyou", "letmein", "panafit", "panalabs", "football", "sunshine"]
 const RESERVED = ["admin", "administrator", "owner", "support", "help", "coach", "panafit", "panalabs", "anthropic", "claude", "system", "root", "moderator", "security", "null", "undefined"]
-const FULL = "The beta is full at the moment. Ask the person who gave you the code."
+const FULL = "The beta is full at the moment.", TAKEN = "The last place was just taken. Go back to join the waiting list."
 const ALWAYS = 4102444800                                            // a code works until the owner disables it: 1 January 2100
 const GUESTS = 3, LASTS = 14                                        // personal invites for each member until the owner chooses another number, and the days a link works
 const OPEN = 3600                                                    // the administration page locks itself after an hour without use
-const KEEP_LOG = 14, BACK = 30, IDLE = 730, WARN = 30              // days. An account that nobody used for two years is deleted, a month after a warning
+const KEEP_LOG = 14, BACK = 30, IDLE = 730, WARN = 30, KEPT = 7              // days. An account that nobody used for two years is deleted, a month after a warning
 const LINES = ["haiku", "sonnet", "opus", "fable"]                   // models, from light to strong
 
 const cleanEmail = (x: unknown) => { const e = String(x ?? "").trim().toLowerCase(); if (e.length > 200 || !/^[^\s@<>"',;:()\\]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) throw new Refuse(400, "That does not look like an email address."); return e }
@@ -166,16 +171,63 @@ export class Hub extends DurableObject<Env> {
   private full() { return this.db.one("SELECT COUNT(*) c FROM person").c >= this.places }
   /** The owner's own code is a secret in Cloudflare, so only somebody with access to the account there knows it. Each one works once. */
   private ownerCode(code: string) { const c = this.env.OWNER_CODE ? cleanCode(this.env.OWNER_CODE) : ""; return c.length === 9 && same(this.digest(c), this.digest(code)) && this.secret("owner_code") !== this.digest(c) }
-  /** Email and invite code, checked before a password is asked for and again when the account is made. */
-  private mayJoin(a: Ask) {
-    const email = cleanEmail(a.j.email), code = cleanCode(a.j.invite), mine = !!this.owner && email === this.owner
+  /** What somebody without an account can do now. With emails on, everybody can join until the places are taken, because each address is confirmed. Without emails nothing proves an address, so a code from the owner is needed. */
+  private door() { return { door: this.setting("join_off") ? "off" : this.mailing() ? (this.room() ? "open" : "full") : this.full() ? "full" : "code", list: this.mailing(), places: this.places } }
+  /** Whether a place is free that nobody on the waiting list is ahead of. */
+  private room() { const q = this.db.one("SELECT COUNT(*) c FROM wait WHERE until IS NULL OR until>?", now()).c; return this.db.one("SELECT COUNT(*) c FROM person").c + q < this.places }
+  private place(email: string) { return this.digest("place " + email).slice(0, 40) }
+  private waitOff(email: string) { return this.digest("wait " + email).slice(0, 40) }
+  /** Free places go to the first people on the waiting list, who have a week to take them. */
+  private async offer() {
+    if (!this.mailing() || this.setting("join_off")) return
+    this.db.run("DELETE FROM wait WHERE until<?", now())
+    for (;;) {
+      const held = this.db.one("SELECT COUNT(*) c FROM wait WHERE until IS NOT NULL").c, next = this.db.one("SELECT email FROM wait WHERE until IS NULL ORDER BY at,email LIMIT 1")
+      if (!next || this.db.one("SELECT COUNT(*) c FROM person").c + held >= this.places) return
+      this.db.run("UPDATE wait SET until=? WHERE email=?", now() + KEPT * DAY, next.email)      // before the email leaves, so nobody else gets this place
+      if (await this.mail(next.email, placeMail(this.env.BASE_URL, this.place(next.email), this.waitOff(next.email), KEPT))) { this.db.run("UPDATE wait SET until=NULL WHERE email=?", next.email); return }
+      this.write("INFO", "offered a place to the waiting list")
+    }
+  }
+  /** The waiting list: first a code to confirm the address, then a place in the line. The answer never says whether an address is known. */
+  private async wait(a: Ask) {
+    const email = cleanEmail(a.j.email), d = this.door()
     this.limit("invite:" + a.ip, 30, 3600)
+    if (!d.list) throw new Refuse(400, `There is no waiting list at the moment. Write to ${this.env.MAIL_HELP}.`)
+    if (d.door === "open") throw new Refuse(409, "Good news: there is a free place now. Go back and create your account.")
+    const known = !!this.db.one("SELECT 1 FROM person WHERE email=?", email), on = this.db.one("SELECT until FROM wait WHERE email=?", email), base = this.env.BASE_URL
+    if (a.j.pin === undefined) { await this.sendPin(a, email, known ? knownMail(base) : on ? (on.until > now() ? placeMail(base, this.place(email), this.waitOff(email), Math.max(1, Math.ceil((on.until - now()) / DAY))) : waitMail(base, this.waitOff(email))) : undefined); return { pin: true } }
+    this.limit("reset:" + a.ip, 40, 3600); this.checkPin(email, a.j.pin)
+    if (known || on) return OK
+    if (this.db.one("SELECT COUNT(*) c FROM wait").c >= 1000) throw new Refuse(400, "The waiting list is full too. Try again in a few weeks.")
+    this.db.run("DELETE FROM pin WHERE email=?", email); this.db.run("INSERT INTO wait(email,at) VALUES(?,?)", email, now())
+    this.ctx.waitUntil(this.mail(email, waitMail(base, this.waitOff(email))).then(() => this.offer()))
+    return { ...OK, line: this.db.one("SELECT COUNT(*) c FROM wait WHERE until IS NULL").c }
+  }
+  private leaveList(t: unknown) {
+    if (typeof t !== "string" || !/^[0-9a-f]{40}$/.test(t)) throw new Refuse(400, "This link is not complete. Open it from the email again.")
+    for (const r of this.db.rows("SELECT email FROM wait")) if (same(this.waitOff(r.email), t)) this.db.run("DELETE FROM wait WHERE email=?", r.email)
+    this.ctx.waitUntil(this.offer())
+  }
+  /** Whether this address may join, checked before a password is asked for and again when the account is made. known: it has an account, which only its mailbox learns. */
+  private mayJoin(a: Ask): { email: string; code: string; mine: boolean; known: boolean; ask?: boolean } {
+    const email = cleanEmail(a.j.email), mine = !!this.owner && email === this.owner
+    this.limit("invite:" + a.ip, 30, 3600)
+    if (this.mailing()) {
+      const known = !!this.db.one("SELECT 1 FROM person WHERE email=?", email)
+      if (this.setting("join_off")) throw new Refuse(409, `${APP} is not taking new members at the moment.`)
+      const kept = typeof a.j.place === "string" && same(this.place(email), a.j.place) && !!this.db.one("SELECT 1 FROM wait WHERE email=? AND until>?", email, now())
+      if (!kept && !this.room()) throw new Refuse(409, a.j.place ? "No place is kept for this address any more. Use the address from the waiting list, or join the list again." : a.j.pin ? TAKEN : FULL)
+      if (!mine || known) return { email, code: "", mine: false, known }
+      if (!a.j.invite) return { email, code: "", mine, known, ask: true }      // the owner's own first account still needs the code from Cloudflare
+    }
+    const code = cleanCode(a.j.invite)
     if (mine) this.limit("owner", 60, 3600)
     if (this.setting("join_off") && !mine) throw new Refuse(400, `${APP} is not taking new members at the moment.`)
     if (mine ? !this.ownerCode(code) : !this.usable(code)) { this.use.add("on:wrong"); throw new Refuse(400, "That invite code is not valid. Check it, or ask the person who gave it to you.") }
     if (this.db.one("SELECT 1 FROM person WHERE email=?", email)) throw new Refuse(400, "There is already an account with this email. Log in instead.")
     if (this.full()) throw new Refuse(400, FULL)
-    return { email, code, mine }
+    return { email, code, mine, known: false }
   }
   /** A code of the owner works until it is disabled. A personal invite works once, for two weeks, and only while its maker is an active member and members may invite. */
   private usable(code: string) {
@@ -209,6 +261,16 @@ export class Hub extends DurableObject<Env> {
     try { await deliver(this.env, to, m, off); this.set("mail_bad", null); this.use.add("mail"); return "" }
     catch (e) { const t = why(e); this.set("mail_bad", { at: now(), why: t }); this.write("ERROR", "email: " + t); return t }
   }
+  /** An email about somebody's own account, sent beside the answer. Only to a confirmed address: another one could belong to a stranger. The owner's address comes from Cloudflare. */
+  private tell(p: Person, m: Letter) { if (this.mailing() && (p.email_at || p.email === this.owner)) this.ctx.waitUntil(this.mail(p.email, { hello: greeting(p.name), ...m })) }
+  /** Sends the owner one of the emails that go out by themselves, or all of them, with made-up codes. Works before emails are switched on. */
+  private async system(id: unknown, boss: Person): Promise<O> {
+    const l = AUTO.filter((x) => id === "all" || x.id === id)
+    if (!l.length) throw new Refuse(400, "Bad request")
+    this.limit(id === "all" ? "key-system" : "key-letter", id === "all" ? 6 : 30, 3600, "Too many tests. Wait an hour.")
+    for (const x of l) { const m = x.make(this.env.BASE_URL), bad = await this.mail(boss.email, { ...(x.hello ? { hello: greeting(boss.name) } : {}), ...m, subject: "[Test] " + m.subject }); if (bad) throw new Refuse(400, bad) }
+    return { mailed: { sent: l.length, failed: 0 } }
+  }
   // ---------------------------------------------------------------- what the owner writes to members
   /** note: something members have to know, to everybody. news: only to those who asked for it. one: to one member. Only confirmed addresses, so nobody else gets it. */
   private readers(kind: string, id = ""): Person[] {
@@ -240,12 +302,13 @@ export class Hub extends DurableObject<Env> {
     if (typeof t !== "string" || !/^[0-9a-f]{40}$/.test(t)) throw new Refuse(400, "This link is not complete. Open it from the email again.")
     for (const p of this.db.rows("SELECT id FROM person WHERE news_at IS NOT NULL")) if (same(this.stopper(p.id), t)) this.db.run("UPDATE person SET news_at=NULL WHERE id=?", p.id)
   }
-  private async sendPin(a: Ask, email: string) {
+  /** instead: another email than the code, for an address that is known already. A code that nobody gets is stored all the same, so the page behaves alike. */
+  private async sendPin(a: Ask, email: string, instead?: Letter) {
     const later = "That is enough codes for now. Look in your spam folder, or try again in an hour."
-    this.limit("pin:" + a.ip, 15, 3600, later); this.limit("pin@" + email, 5, 3600, later)
+    this.limit("pin:" + a.ip, 15, 3600, later); this.limit("pin@" + email, 5, 3600, later); this.limit("pins", 200, DAY, "Too many people are signing up at the moment. Try again tomorrow.")      // the whole day together, so nobody can use up our emails
     const pin = String(randomInt(1e6)).padStart(6, "0")
     this.db.run("INSERT INTO pin(email,hash,expires,tries) VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,tries=0", email, this.digest(email + pin), now() + 1800)
-    if (await this.mail(email, pinMail(pin))) throw new Refuse(503, `We could not send the email. Try again later, or write to ${this.env.MAIL_HELP}.`)
+    if (await this.mail(email, instead ?? pinMail(pin))) throw new Refuse(503, `We could not send the email. Try again later, or write to ${this.env.MAIL_HELP}.`)
   }
   private checkPin(email: string, x: unknown) {
     const pin = String(x ?? "").replace(/\D/g, ""), r = this.db.one("SELECT * FROM pin WHERE email=?", email)
@@ -253,12 +316,14 @@ export class Hub extends DurableObject<Env> {
     if (!same(r.hash, this.digest(email + pin))) { this.db.run("UPDATE pin SET tries=tries+1 WHERE email=?", email); throw new Refuse(400, "That code is not right. Check the newest email.") }
   }
   private join(a: Ask) {
-    const { email, code, mine } = this.mayJoin(a), checked = this.mailing() && !mine      // the owner's code comes from Cloudflare, and must work even when emails do not
+    const { email, code, mine, known } = this.mayJoin(a), checked = this.mailing() && !mine      // the owner's code comes from Cloudflare, and must work even when emails do not
     if (checked) this.checkPin(email, a.j.pin)
+    if (known) throw new Refuse(400, "There is already an account with this email. Log in instead.")
+    if (mine && !code) throw new Refuse(400, "Enter your code from Cloudflare.")
     if (a.j.policy !== true) throw new Refuse(400, "Confirm the terms of use and the privacy policy.")
     const password = scramble(goodPassword(a.j.password, email)), t = now(), pid = randomBytes(16).toString("hex")
-    if (mine) this.keep("owner_code", this.digest(code)); else this.db.run("UPDATE invite_code SET used=used+1,expires=CASE WHEN maker IS NULL THEN expires ELSE ? END WHERE code=?", t, code)      // a personal invite is for one person
-    this.db.run("INSERT INTO person(id,email,created,seen,password,policy,policy_at,invite,email_at) VALUES(?,?,?,?,?,?,?,?,?)", pid, email, t, t, password, POLICY, t, mine ? null : code, checked ? t : null)
+    if (mine) this.keep("owner_code", this.digest(code)); else if (code) this.db.run("UPDATE invite_code SET used=used+1,expires=CASE WHEN maker IS NULL THEN expires ELSE ? END WHERE code=?", t, code)      // a personal invite is for one person
+    this.db.run("INSERT INTO person(id,email,created,seen,password,policy,policy_at,invite,email_at) VALUES(?,?,?,?,?,?,?,?,?)", pid, email, t, t, password, POLICY, t, mine ? null : code, checked ? t : null); this.db.run("DELETE FROM wait WHERE email=?", email)
     if (a.j.news === true) this.db.run("UPDATE person SET news_at=? WHERE id=?", t, pid)
     this.db.run("DELETE FROM pin WHERE email=?", email)
     this.use.visit(pid, mine)
@@ -303,7 +368,7 @@ export class Hub extends DurableObject<Env> {
     const password = scramble(goodPassword(a.j.password, email))
     if (mine) { this.keep("owner_code", this.digest(code)); this.twoOff(p!.id) }      // whoever can set this code in Cloudflare has already passed the second step there
     this.db.run("DELETE FROM reset WHERE email=?", email); this.db.run("UPDATE person SET password=? WHERE id=?", password, p!.id)
-    this.db.run("DELETE FROM session WHERE person=?", p!.id); this.db.run("DELETE FROM ask WHERE person=?", p!.id)
+    this.db.run("DELETE FROM session WHERE person=?", p!.id); this.db.run("DELETE FROM ask WHERE person=?", p!.id); this.tell(p!, passwordMail(this.env.BASE_URL))
     return this.signIn(p!.id, a.j.remember)
   }
   // ---------------------------------------------------------------- the second step of the login
@@ -330,10 +395,10 @@ export class Hub extends DurableObject<Env> {
       if (!n) throw new Refuse(400, "That code is not right. Use the newest one from your app, and check that the clock of your phone is set automatically.")
       const codes = Array.from({ length: 8 }, newCode)
       this.db.run("UPDATE person SET two=two_new,two_new=NULL,two_last=?,two_codes=? WHERE id=?", n, JSON.stringify(codes.map((c) => this.digest(p.id + c))), p.id)
-      this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, token); return { codes }
+      this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, token); this.tell(p, twoMail(this.env.BASE_URL, true)); return { codes }
     }
     if (!right(j.password, p.password)) throw new Refuse(400, "That password is not right.")
-    if (j.off === true) { this.twoOff(p.id); return {} }
+    if (j.off === true) { this.twoOff(p.id); if (p.two) this.tell(p, twoMail(this.env.BASE_URL, false)); return {} }
     const s = fresh32(); this.db.run("UPDATE person SET two_new=? WHERE id=?", this.seal("two " + p.id, s), p.id)
     return { secret: s, link: link32(s, p.email) }
   }
@@ -341,7 +406,7 @@ export class Hub extends DurableObject<Env> {
   private step(p: Person) { return p.policy !== POLICY ? "policy" : !p.profile_at ? "about" : !p.health_at ? "consent" : !p.goal_at ? "goal" : !p.plan_at ? "plan" : !p.done_at ? "watch" : "ready" }
   private me(p: Person) {
     return { email: p.email, name: p.name, username: p.username, dob: p.dob, age: p.dob ? this.age(p.dob) : null, health: !!p.health_at, ai: !!p.ai, aiWeight: !!(p.ai && p.ai_weight), aiPatterns: !!(p.ai && p.ai_patterns), aiReady: this.aiFor(p), aiShut: p.ai_shut ?? "", step: this.step(p),
-      watch: !!p.watch, tracker: p.watch ?? "", trackers: this.open(p), trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null, since: wall(this.env.TZ, p.created * 1000).date, news: !!p.news_at }
+      watch: !!p.watch, tracker: p.watch ?? "", trackers: this.open(p), trackerBad: !!p.watch_bad, history: !!p.history_at, owner: p.email === this.owner, emailOk: !!p.email_at, two: !!p.two, twoLeft: p.two ? JSON.parse(p.two_codes ?? "[]").length : 0, mail: this.mailing(), notice: this.setting("notice") || "", version: VERSION, invites: this.mailing() ? null : this.guests() || this.db.one("SELECT 1 FROM invite_code WHERE maker=? AND used>0", p.id) ? this.invites(p).left : null, since: wall(this.env.TZ, p.created * 1000).date, news: !!p.news_at }
   }
   private nameProblem(u: string, pid: string) {
     if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return "Use 3 to 20 letters, numbers or underscores."
@@ -376,6 +441,7 @@ export class Hub extends DurableObject<Env> {
     if (!col) throw new Refuse(400, "Bad request")
     if (j.step === "goal") { const bad = await this.member(p.id).state(Object.fromEntries(["goal", "event", "sports", "days", "limit", "around"].filter((k) => k in j).map((k) => [k, j[k]]))); if (bad) throw new Refuse(400, bad) }
     this.db.run(`UPDATE person SET ${col}=COALESCE(${col},?) WHERE id=?`, now(), p.id)
+    if (j.step === "done" && !p.hello_at) { this.db.run("UPDATE person SET hello_at=? WHERE id=?", now(), p.id); this.tell(p, welcomeMail(this.env.BASE_URL, p.watch ? "on" : this.open(p).length ? "open" : "none")) }
   }
   /** Returns whether there was still an account to delete. */
   private async remove(pid: string): Promise<boolean> {
@@ -384,7 +450,7 @@ export class Hub extends DurableObject<Env> {
     for (const t of ["session", "ai", "active", "ask"]) this.db.run(`DELETE FROM ${t} WHERE person=?`, pid)
     const was = this.db.run("DELETE FROM person WHERE id=?", pid) > 0; this.orphans(pid)
     if (p) this.db.run("DELETE FROM reset WHERE email=?", p.email)
-    await this.leave(pid); await this.member(pid).wipe(); return was
+    await this.leave(pid); await this.member(pid).wipe(); if (was) this.ctx.waitUntil(this.offer()); return was
   }
 
   // ---------------------------------------------------------------- AI
@@ -493,7 +559,7 @@ export class Hub extends DurableObject<Env> {
       if (r?.key && this.person(pid)?.watch === a.service) await m.rekey(a.service, this.seal(pid, r.key))
       if (!r || !this.person(pid)?.watch) return false
       if (r.why) this.write("WARN", "tracker " + r.why, { service: a.service, member: this.tag(pid) })
-      if (r.bad) this.db.run("UPDATE person SET watch_bad=1 WHERE id=?", pid)
+      if (r.bad && this.db.run("UPDATE person SET watch_bad=1 WHERE id=? AND watch_bad IS NULL", pid) > 0) { const p = this.person(pid); if (p && !p.paused_at) this.tell(p, trackerMail(this.env.BASE_URL)) }
       if (r.finished) { this.write("INFO", "tracker history loaded", { service: a.service, member: this.tag(pid) }); this.db.run("UPDATE person SET history_at=COALESCE(history_at,?) WHERE id=?", now(), pid); await this.insights(pid, true) }
       return r.more
     } catch (e) { this.oops(e, "tracker"); return false }
@@ -564,6 +630,9 @@ export class Hub extends DurableObject<Env> {
     db.run("DELETE FROM ai WHERE day<?", iso(num(today) - 90)); db.run("DELETE FROM log WHERE at<?", t - 365 * DAY); db.run("DELETE FROM letter WHERE at<?", t - 365 * DAY); db.run("DELETE FROM journal WHERE at<?", t - KEEP_LOG * DAY); db.run("DELETE FROM journal WHERE id<(SELECT MAX(id)-50000 FROM journal)")
     this.use.flush(); this.use.tidy()
     for (const r of db.rows("SELECT id,created FROM person WHERE profile_at IS NULL AND created<? AND email<>?", t - 7 * DAY, this.owner)) if (await this.remove(r.id)) this.use.left(r.created)      // never finished signing up
+    db.run("DELETE FROM wait WHERE at<?", t - 365 * DAY); await this.offer()
+    if (this.mailing()) for (const p of db.rows<Person>("SELECT * FROM person WHERE done_at IS NULL AND hello_at IS NULL AND nudge_at IS NULL AND email_at IS NOT NULL AND paused_at IS NULL AND created<? AND created>? AND seen<? AND email<>?", t - DAY, t - 6 * DAY, t - 3 * 3600, this.owner))
+      if (!(await this.mail(p.email, { hello: greeting(p.name), ...nudgeMail(this.env.BASE_URL, !p.profile_at) }))) db.run("UPDATE person SET nudge_at=? WHERE id=?", t, p.id)
     if (this.mailing()) for (const r of db.rows("SELECT id,email,email_at,idle_at FROM person WHERE seen<? AND email<>?", t - (IDLE - WARN) * DAY, this.owner)) {      // only while emails are on, so nobody loses an account without a warning
       if (!r.email_at) continue
       if (!r.idle_at) { if (!(await this.mail(r.email, idleMail(this.env.BASE_URL, WARN)))) { db.run("UPDATE person SET idle_at=? WHERE id=?", t, r.id); this.write("INFO", "told about an unused account", { member: this.tag(r.id) }) } }
@@ -624,6 +693,7 @@ export class Hub extends DurableObject<Env> {
       members: people.map((p) => { const mine = p.email === this.owner; return { id: p.id, email: p.email, name: p.name, username: p.username, joined: p.created, seen: p.seen, step: this.step(p), tag: this.tag(p.id), paused: !!p.paused_at, owner: mine, two: !!p.two, ai: month.get(p.id)?.n ?? 0, here: here.get(p.id)?.n ?? 0, asked: asked.get(p.id)?.at ?? null, code: mine ? "" : p.invite ?? "", alias: mine ? "" : alias.get(p.invite) ?? "", policy: p.policy === POLICY, email_ok: !!p.email_at, news: !!p.news_at } }),
       letters: db.rows("SELECT at,kind,subject,sent,failed FROM letter ORDER BY id DESC LIMIT 30"), readers: { note: this.readers("note").length, news: this.readers("news").length },
       codes: codes.map((c) => ({ code: c.code, alias: c.label ?? "", used: c.used, on: c.expires > t, made: c.created })),
+      door: this.door().door, waiting: db.rows("SELECT email,at,until FROM wait ORDER BY until IS NULL,at,email"),
       guests: guests.map((c) => { const p = people.find((x) => x.invite === c.code); return { by: by1(c.maker), made: c.created, until: c.expires, used: !!c.used, who: p ? names.get(p.id)! : "" } }),
       settings: { join_off: !!this.setting("join_off"), ai_off: !!this.setting("ai_off"), ai_told: !!this.setting("ai_told"), logins: (Object.keys(GROUPS) as Group[]).map((id) => ({ id, name: GROUPS[id].name, keys: GROUPS[id].has(this.env), on: !!this.setting(id), n: this.using(id), max: GROUPS[id].max === Infinity ? 0 : GROUPS[id].max })), notice: this.setting("notice") || "", debug: (this.setting("debug") || 0) > t, mail: this.mailing(), guests: this.guests() },
       mail: { from: this.env.MAIL_FROM, bad: this.setting<{ at: number; why: string }>("mail_bad") },
@@ -669,7 +739,7 @@ export class Hub extends DurableObject<Env> {
         this.note(`Set the model for ${j.for === "coach" ? "the coach" : "plans and insights"}: ${model}`); return {}
       }
       case "guests": { const n = j.value; if (!Number.isInteger(n) || n < 0 || n > 10) throw new Refuse(400, "Choose a number from 0 to 10."); this.set("guests", n); this.note(n ? `Set the invites for each member to ${n}` : "Members can no longer invite"); return {} }
-      case "join_off": this.set("join_off", on); this.note(on ? "Closed new accounts" : "Opened new accounts"); return {}
+      case "join_off": this.set("join_off", on); this.note(on ? "Closed new accounts" : "Opened new accounts"); this.ctx.waitUntil(this.offer()); return {}
       case "login": {
         const id = String(j.id) as Group; if (!Object.hasOwn(GROUPS, id)) throw new Refuse(400, "Bad request")
         if (on && !GROUPS[id].has(this.env)) throw new Refuse(400, `Enter ${id.toUpperCase()}_ID and ${id.toUpperCase()}_SECRET in Cloudflare first.`)
@@ -682,6 +752,8 @@ export class Hub extends DurableObject<Env> {
         this.set("mail", on); this.note(on ? "Switched on emails to members" : "Switched off emails to members"); return {}
       }
       case "letter": return this.letter(j, boss)
+      case "wait_drop": if (!db.run("DELETE FROM wait WHERE email=?", String(j.email))) throw new Refuse(400, "That address is not on the list any more."); this.note("Took somebody off the waiting list"); this.ctx.waitUntil(this.offer()); return {}
+      case "system": return this.system(j.id, boss)
       case "notice": { const v = words(j.value).slice(0, 200); this.set("notice", v); this.note(v ? "Changed the message to members" : "Removed the message to members"); return {} }
       case "debug": this.set("debug", on ? now() + 3600 : 0); this.write("INFO", "detailed log " + (on ? "on for an hour" : "off")); return {}
       case "restore": case "undo": {
@@ -697,10 +769,10 @@ export class Hub extends DurableObject<Env> {
         const p = this.person(String(j.id))
         if (!p) throw new Refuse(400, "That account does not exist any more.")
         if (j.do === "resetcode") { const code = this.resetCode(p.email); db.run("DELETE FROM ask WHERE person=?", p.id); this.note("Made a password reset for", p.id); return { reset: code } }
-        if (j.do === "two_off") { this.twoOff(p.id); this.note("Switched off the second login step of", p.id); return {} }
+        if (j.do === "two_off") { this.twoOff(p.id); if (p.two) this.tell(p, twoMail(this.env.BASE_URL, false)); this.note("Switched off the second login step of", p.id); return {} }
         if (j.do === "signout") { db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, token); this.note("Signed out all devices of", p.id); return {} }
         if (p.email === this.owner) throw new Refuse(400, "This is your own account. You can delete it in the app.")
-        if (j.do === "delete") { if (!this.confirmed(j, p)) throw new Refuse(400, "That does not match."); await this.remove(p.id); this.note("Deleted a member and their data"); return {} }
+        if (j.do === "delete") { if (!this.confirmed(j, p)) throw new Refuse(400, "That does not match."); await this.remove(p.id); this.tell(p, goneMail()); this.note("Deleted a member and their data"); return {} }
         db.run("UPDATE person SET paused_at=? WHERE id=?", j.do === "pause" ? now() : null, p.id)
         if (j.do === "pause") db.run("DELETE FROM session WHERE person=?", p.id)
         this.note(j.do === "pause" ? "Paused" : "Opened again", p.id); return {}
@@ -750,6 +822,7 @@ export class Hub extends DurableObject<Env> {
   private async get(a: Ask): Promise<Response> {
     const stamp = () => { const w = wall(this.env.TZ); return w.date.replace(/-/g, "") + "-" + w.time.slice(0, 5).replace(":", "") }, file = (name: string) => ({ "Content-Disposition": `attachment; filename="${name}"` })
     switch (a.path) {
+      case "/api/door": return send(200, this.door())
       case "/api/me": try { return send(200, { me: this.me(this.who(a)) }) } catch (e) { if (e instanceof Refuse) return send(200, { me: null }); throw e }
       case "/api/username": { const p = this.who(a), n = (a.q.get("u") ?? "").replace(/^@+/, ""); this.limit("name:" + p.id, 80, 600); const why = this.nameProblem(n, p.id); return send(200, { ok: !why, why }) }
       case "/api/data": { const p = this.who(a, true), q = a.q.get("today") ?? "", t = num(this.today()); return send(200, await this.member(p.id).data(/^\d{4}-\d\d-\d\d$/.test(q) && Math.abs(num(q) - t) <= 1 ? q : iso(t), !!p.ai && this.aiFor(p))) }
@@ -801,11 +874,14 @@ export class Hub extends DurableObject<Env> {
         return send(200, OK)
       }
       case "/api/auth/check": {
-        const { email, mine } = this.mayJoin(a), k = this.digest("seen " + email)
-        if (!mine && !this.db.one("SELECT 1 FROM hit WHERE k=?", k)) { this.db.run("INSERT INTO hit(k,at) VALUES(?,?)", k, now()); this.use.add("on:right") }      // typing the same address again is no second person
+        const { email, mine, known, ask } = this.mayJoin(a), k = this.digest("seen " + email)
+        if (ask) return send(200, { code: true })
+        if (!mine && !known && !this.db.one("SELECT 1 FROM hit WHERE k=?", k)) { this.db.run("INSERT INTO hit(k,at) VALUES(?,?)", k, now()); this.use.add("on:right") }      // typing the same address again is no second person
         if (mine || !this.mailing()) return send(200, OK)
-        await this.sendPin(a, email); return send(200, { pin: true })
+        await this.sendPin(a, email, known ? knownMail(this.env.BASE_URL) : undefined); return send(200, { pin: true })
       }
+      case "/api/auth/wait": return send(200, await this.wait(a))
+      case "/api/wait-off": this.limit("stop:" + a.ip, 60, 3600); this.leaveList(j.t); return send(200, OK)
       case "/api/auth/pin": this.limit("reset:" + a.ip, 40, 3600); this.checkPin(this.mayJoin(a).email, j.pin); return send(200, OK)
       case "/api/auth/ask": this.forgot(a); return send(200, { mail: this.mailing() })
       case "/api/auth/join": return this.join(a)
@@ -815,11 +891,11 @@ export class Hub extends DurableObject<Env> {
     let p = this.who(a)
     switch (path) {
       case "/api/auth/out": if (j.all === true) this.db.run("DELETE FROM session WHERE person=?", p.id); else this.db.run("DELETE FROM session WHERE hash=?", this.token(req)); return send(200, OK, this.gone())
-      case "/api/delete": if (!this.confirmed(j, p)) throw new Refuse(400, "That does not match your username."); await this.remove(p.id); this.did(p, "on:deleted"); return send(200, OK, this.gone())
+      case "/api/delete": if (!this.confirmed(j, p)) throw new Refuse(400, "That does not match your username."); await this.remove(p.id); this.tell(p, goneMail()); this.did(p, "on:deleted"); return send(200, OK, this.gone())
       case "/api/password":
         this.limit("password:" + p.id, 8, 900)
         if (!right(j.old, p.password)) throw new Refuse(400, "Your current password is not right.")
-        this.db.run("UPDATE person SET password=? WHERE id=?", scramble(goodPassword(j.new, p.email)), p.id); this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, this.token(req))
+        this.db.run("UPDATE person SET password=? WHERE id=?", scramble(goodPassword(j.new, p.email)), p.id); this.db.run("DELETE FROM session WHERE person=? AND hash<>?", p.id, this.token(req)); this.tell(p, passwordMail(this.env.BASE_URL))
         return send(200, OK)
       case "/api/two": { const r = this.two(p, j, this.token(req)); return send(200, { ...r, me: this.me(this.person(p.id)!) }) }
       case "/api/news": if (typeof j.on !== "boolean") break; this.db.run("UPDATE person SET news_at=? WHERE id=?", j.on ? p.news_at ?? now() : null, p.id); return send(200, { me: this.me(this.person(p.id)!) })

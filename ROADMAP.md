@@ -6,16 +6,12 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 |---|---|---|
 | Online | Website and app run at Cloudflare, and the first account works. | 5 of 5 |
 | First tracker | A member connects a tracker, and new data arrives by itself. | 4 of 12 |
-| Closed beta | 25 people use it, and what they say decides what comes next. | 11 of 13 |
+| Beta | 25 people use it, and what they say decides what comes next. | 13 of 15 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
 
 - [ ] Let members connect a Garmin. The connection exists and works for the owner. For members, Garmin has to approve PanaFit first
-- [ ] Fitbit and Pixel Watch
-- [ ] Galaxy
-- [ ] Polar
-- [ ] Withings
 
 ## Next
 
@@ -23,8 +19,12 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 ## Later
 
 - [ ] Let somebody from outside test the security
+- [ ] Fitbit and Pixel Watch
+- [ ] Galaxy
 - [ ] Import files from more services **Help is welcome.**
 - [ ] Apple Health. Apple keeps the data on the iPhone. It can pass through the Google Health app as well **Help is welcome.**
+- [ ] Polar
+- [ ] Withings
 - [ ] Oura and WHOOP
 - [ ] More languages **Help is welcome.**
 - [ ] A short message in the morning with the advice of the day **Help is welcome.**
@@ -53,6 +53,8 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] Repair the small things found while testing the live app
 - [x] Members can invite friends with personal links
 - [x] Emails to members in the look of PanaFit, news only for those who want it
+- [x] Automatic emails for joining and for every day, each one testable
+- [x] Join without an invite code, 25 places, and a waiting list
 - [x] First real watch connected: a Garmin, with its whole history
 
 Something is missing? [Open an issue](https://github.com/ZeWhiteRabbit/panafit/issues/new/choose) and say what you wanted to do.

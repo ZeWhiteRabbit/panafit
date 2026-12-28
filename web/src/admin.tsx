@@ -23,6 +23,7 @@ const ADMINS = admins as Version[], ADMIN = ADMINS[0].version
 export type Version = { version: string; date: string; title: string; new: string[]; owner?: string[] }
 export type View = {
   now: number; url: string; places: [number, number]; members: Member[]; codes: Code[]; settings: { join_off: boolean; ai_off: boolean; ai_told?: boolean; logins?: { id: string; name: string; keys: boolean; on: boolean; n: number; max: number }[]; notice: string; debug: boolean; mail: boolean; guests: number }
+  door?: "open" | "full" | "off" | "code"; waiting?: { email: string; at: number; until: number | null }[]
   guests: { by: string; made: number; until: number; used: boolean; who: string }[]
   letters: { at: number; kind: string; subject: string; sent: number; failed: number }[]; readers: { note: number; news: number }; mailed?: { sent: number; failed: number }
   mail: { from: string; bad: { at: number; why: string } | null }
@@ -95,9 +96,9 @@ function Overview() {
         <div className="flex items-center gap-3"><Two a="New accounts" b={v.settings.join_off ? "Closed. Codes do not work now" : "Open for people with a code"} /><Switch on={!v.settings.join_off} set={(x) => act({ do: "join_off", value: !x }, x ? "New accounts are open" : "New accounts are closed")} label="New accounts" /></div>
         <div className="grid gap-2 border-t pt-3.5"><div className="flex items-center gap-3"><Two a="Emails to members" b={v.settings.mail ? `On, from ${v.mail.from}` : "Off"} /><Switch on={v.settings.mail} set={(x) => !busy && act({ do: "mail", value: x }, x ? "Emails are on. You got a test email" : "Emails are off")} label="Emails to members" /></div>
           <Quiet>{v.settings.mail ? "New members confirm their address with a code. Who forgets their password gets a link by email." : "New members only need a code from you, and you help with forgotten passwords. To switch this on, Cloudflare needs the Workers Paid plan (5 dollars a month) and your domain under Email Sending."}</Quiet><Err>{err}</Err></div>
-        <div className="grid gap-3.5 border-t pt-3.5"><h3 className="font-semibold">Trackers with a login</h3>
+        <div className="grid gap-3.5 border-t pt-3.5"><h3 className="font-semibold">Other trackers</h3>
           {(v.settings.logins ?? []).map((x) => <div key={x.id} className="flex items-center gap-3"><Two a={x.name} b={(x.on ? "Open for everybody" : x.keys ? "Ready. Try it, then open it" : `Waits for ${x.id.toUpperCase()}_ID and ${x.id.toUpperCase()}_SECRET`) + (x.n ? `. ${x.n}${x.max ? ` of ${x.max}` : ""} connected` : "")} />{(x.keys || x.on) && <Switch on={x.on} set={(on) => !busy && act({ do: "login", id: x.id, value: on }, on ? `${x.name}: open` : "Closed. Those already connected go on")} label={x.name} />}</div>)}
-          <Quiet>Each company gives PanaFit its own name and password, for free. You enter them in Cloudflare. The deployment guide has the steps. Garmin needs an approval first.</Quiet></div>
+          <Quiet>The beta is only for Garmin, so leave these closed. Members see one of them only after you open it here. Garmin itself waits for its approval.</Quiet></div>
         <form className="grid gap-3 border-t pt-3.5" onSubmit={(e) => { e.preventDefault(); act({ do: "notice", value: text }, text.trim() ? "Members see the message on Today" : "The message is gone") }}><Field label="Message to members"><Input id="notice" maxLength={200} placeholder="For example: closed on Sunday from 20:00 for an update" value={text} onChange={(e) => setText(e.target.value)} /></Field><div className="flex items-center gap-3"><Button type="submit" size="sm" variant="secondary" className="shrink-0" disabled={busy || text.trim() === v.settings.notice}>{text.trim() || !v.settings.notice ? "Show it" : "Remove it"}</Button><Quiet>It stays at the top of Today until you remove it.</Quiet></div></form></Card>
     </>
   )
@@ -153,11 +154,23 @@ function One({ m, close }: { m: Member; close: () => void }) {
   )
 }
 
+/** Emails are on: nobody needs a code. The places, and who waits for one. */
+function Joining() {
+  const { v, act, busy, err } = use(), w = v.waiting ?? [], kept = w.filter((x) => x.until).length, free = Math.max(0, v.places[1] - v.places[0] - w.length)
+  return (
+    <div className="grid items-start gap-3.5 md:grid-cols-2">
+      <Card><H2>Places</H2><p className="text-[28px] leading-none font-semibold">{v.places[0]} <span className="text-base font-normal">of {v.places[1]} taken</span></p><p className="text-[15px]">{v.settings.join_off ? "New accounts are closed. New people can join the waiting list." : free ? `Everybody can join without a code. ${free} ${free === 1 ? "place is" : "places are"} free.` : "No place is free. New people can join the waiting list."}</p><Quiet>Each address is confirmed with a code by email. You close new accounts on the Overview page. Accounts that stop before their name is entered are deleted after a week, and the place is free again.</Quiet></Card>
+      <Card className="gap-1"><H2>Waiting list</H2>{w.length ? <ul>{w.map((x, i) => <Row key={x.email}><Two a={x.email} b={x.until ? `Has a place, kept until ${date(x.until)}` : `Number ${i - kept + 1}, since ${date(x.at)}`} /><Button size="sm" variant="ghost" disabled={busy} aria-label={`Remove ${x.email}`} onClick={() => act({ do: "wait_drop", email: x.email }, "Removed from the list")}>Remove</Button></Row>)}</ul> : <p className="text-[15px]">Nobody is waiting.</p>}<Err>{err}</Err><Quiet>When a place is free, the first person gets an email by itself and has a week to join. Then it is the next one's turn.</Quiet></Card>
+    </div>
+  )
+}
 function Invites() {
   const { v, act, busy, err, clear, say } = use(), [alias, setAlias] = React.useState(""), [edit, setEdit] = React.useState<Code | null>(null), [name, setName] = React.useState("")
   const copy = async (c: string) => { try { await navigator.clipboard.writeText(`${v.url}/#invite-${c}`); say("Link copied. It opens PanaFit with the code filled in") } catch { say(`Copying did not work here. The code is ${c}`) } }
+  if (v.settings.mail) return <Joining />
   return (
     <div className="grid items-start gap-3.5 md:grid-cols-2">
+      <Card className="md:col-span-2"><H2>Codes are needed while emails are off</H2><p className="text-[15px]">Switch on Emails to members on the Overview page. Then everybody can join without a code until the {v.places[1]} places are taken, and after that there is a waiting list.</p></Card>
       <Card><H2>New invite code</H2><form className="grid gap-3.5" onSubmit={async (e) => { e.preventDefault(); if (await act({ do: "code", alias: alias.trim() }, "The code is ready")) setAlias("") }}><Field label="Alias (only you see it)"><Input id="i-alias" maxLength={40} autoComplete="off" placeholder="For example: Swim club" value={alias} onChange={(e) => setAlias(e.target.value)} /></Field><Button type="submit" disabled={busy}>Create code</Button></form>{!edit && <Err>{err}</Err>}<Quiet>Any number of people can use a code until you disable it. PanaFit has {v.places[0]} of {v.places[1]} accounts.</Quiet></Card>
       <Card className="gap-1"><H2>Codes</H2>{v.codes.length ? <ul>{v.codes.map((c) => <li key={c.code} className="grid gap-1 border-b py-3 last:border-0"><div className={cn("flex items-center gap-3", !c.on && "text-muted-foreground")}><Two a={c.alias || c.code} b={<>{c.alias && <span className="tracking-[1px]">{c.code}, </span>}{c.used} joined{!c.on && ", disabled"}</>} /><Switch on={c.on} set={(x) => !busy && act({ do: "code_on", code: c.code, value: x }, x ? "The code works again" : "The code is disabled")} label={`${c.alias || c.code} can be used`} /></div>
         <div className="flex gap-1"><Button size="sm" variant="ghost" className="px-0 pr-3" disabled={!c.on} aria-label={`Copy the link for ${c.alias || c.code}`} onClick={() => copy(c.code)}><Copy aria-hidden className="size-4.5" />Copy link</Button><Button size="sm" variant="ghost" className="px-3" aria-label={`Change the alias of ${c.alias || c.code}`} onClick={() => { clear(); setName(c.alias); setEdit(c) }}><Pencil aria-hidden className="size-4.5" />{c.alias ? "Rename" : "Add alias"}</Button></div></li>)}</ul> : <p>No codes yet.</p>}</Card>
@@ -275,7 +288,7 @@ const Statistics = () => { const { say } = use(); return <StatsPage demo={demo} 
 
 const Emails = () => { const { v, act, busy, err, clear } = use(); return <Letters {...{ v, act, busy, err, clear, date }} /> }
 
-const TABS: [string, string, LucideIcon, React.FC][] = [["overview", "Overview", House, Overview], ["stats", "Statistics", ChartColumn, Statistics], ["members", "Members", Users, Members], ["invites", "Invites", Ticket, Invites], ["emails", "Emails", Mail, Emails], ["ai", "AI", Sparkles, Ai], ["system", "System", Server, System], ["versions", "Versions", Activity, Versions], ["log", "Log", ScrollText, Log]]
+const TABS: [string, string, LucideIcon, React.FC][] = [["overview", "Overview", House, Overview], ["stats", "Statistics", ChartColumn, Statistics], ["members", "Members", Users, Members], ["invites", "Joining", Ticket, Invites], ["emails", "Emails", Mail, Emails], ["ai", "AI", Sparkles, Ai], ["system", "System", Server, System], ["versions", "Versions", Activity, Versions], ["log", "Log", ScrollText, Log]]
 const Logo = () => <svg viewBox="0 0 100 100" className="size-8 shrink-0" aria-hidden><g transform="translate(-4 0)" fill="none" strokeWidth="15" strokeLinecap="round"><path d="M30 40V84" stroke="#fff" /><circle cx="54" cy="40" r="24" stroke="#fff" /><path d="M54 16A24 24 0 0 1 74.8 52" stroke="#ffb627" /></g></svg>
 
 function Door({ known, open }: { known: boolean; open: (v: View) => void }) {

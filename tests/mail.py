@@ -42,7 +42,7 @@ n=count();r=req('/api/auth/ask',{'email':'dana@example.com'},ip='2');T('answer',
 n=count();T('same answer for a stranger',req('/api/auth/ask',{'email':'nobody@example.com'},ip='2')==(200,{'mail':True}));req('/api/auth/ask',{'email':'old@example.com'},ip='2');time.sleep(1);T('nothing sent to unconfirmed addresses',len(mails())==n)
 T('that one goes to the owner',[x['asked'] is not None for x in req('/api/admin',ck=alex)[1]['members'] if x['email'].startswith(('old','dana'))]==[True,False])
 r=req('/api/auth/reset',dict(email='dana@example.com',code=link[2],password='nine red kites',remember=True),ip='3');T('new password',r[0]==200,r);dana2=cookie;T('old devices are out',req('/api/me',ck=dana)[1]['me'] is None);T('once only',req('/api/auth/reset',dict(email='dana@example.com',code=link[2],password='ten red kites'),ip='3')[0]==400)
-req('/api/auth/ask',{'email':'dana@example.com'},ip='4');m=fresh(n);n=count();sql('update reset set expires=1');T('expires',req('/api/auth/reset',dict(email='dana@example.com',code=re.search(r'#reset-(\S+)',m)[1],password='ten red kites'),ip='4')[0]==400)
+n=count();req('/api/auth/ask',{'email':'dana@example.com'},ip='4');m=fresh(n);n=count();sql('update reset set expires=1');T('expires',req('/api/auth/reset',dict(email='dana@example.com',code=re.search(r'#reset-(\S+)',m)[1],password='ten red kites'),ip='4')[0]==400)
 # confirming later
 T('send',req('/api/email',{},old,ip='5')[0]==200);p=re.search(r'\b(\d{6})\b',fresh(n))[1];T('wrong',req('/api/email',{'pin':'0'},old)[0]==400);r=req('/api/email',{'pin':p},old);T('confirmed later',r[0]==200 and r[1]['me']['emailOk'],r);T('not twice',req('/api/email',{},old)[0]!=200);T('needs a login',req('/api/email',{})[0]==401)
 # nothing private in the logs

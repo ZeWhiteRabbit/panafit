@@ -2,6 +2,17 @@
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
+## 0.22.0 · 2026-12-28
+**Open to everybody, 25 places**
+
+- No invite code any more: anybody can join until the 25 places are taken
+- After that there is a waiting list. When a place is free, the first person on it gets an email and has a week to join
+- The beta is for people with a Garmin. It can connect for everybody as soon as Garmin has approved PanaFit
+- A welcome email with three things to start with, and one reminder if the setup was not finished
+- An email when your password or your second login step changes, so you notice if it was somebody else
+- An email when your tracker needs a new login, and when an account was deleted. None of these emails holds health data
+- The privacy policy and the terms describe all this, so you confirm them once more
+
 ## 0.21.1 · 2026-12-28
 **Small repairs**
 
