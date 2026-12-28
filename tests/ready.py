@@ -28,7 +28,12 @@ def expect(j):
     night=len(p)
     if ratio is not None:p['Recent training']=(12 if has else 20,lim((1.8-ratio)/.7))
     score=half(sum(m*s for m,s in p.values())/sum(m for m,_ in p.values())*100) if night else None
-    return {k:(half(m*s),m) for k,(m,s) in p.items()},None if night==1 and score>=75 else score
+    shown=None if night==1 and score>=75 else score;pts={k:half(m*s) for k,(m,s) in p.items()}
+    if shown is not None and len(p)==(5 if has else 4):      # with every signal known, the points add up to the score: the largest rests are rounded up
+        pts={k:floor(m*s) for k,(m,s) in p.items()};names=list(p)
+        for k in sorted(names,key=lambda k:-(p[k][0]*p[k][1]-pts[k]))[:score-sum(pts.values())]:pts[k]+=1
+        assert sum(pts.values())==score
+    return {k:(pts[k],m) for k,(m,s) in p.items()},shown
 C={'as it is':case(),'a full night':case(dict(sleep=8,hrv=60,rhr=48,bmax=96)),'low energy only':case(dict(sleep=8,hrv=60,rhr=48,bmax=20)),'no energy today':case(dict(bmax=None)),'a tracker without energy':case(energy=False),'only energy, high':case(dict(sleep=None,hrv=None,rhr=None,bmax=95)),'only energy, low':case(dict(sleep=None,hrv=None,rhr=None,bmax=25)),'nothing':case(dict(sleep=None,hrv=None,rhr=None,bmax=None)),**{f'random {i}':case(energy=i%4>0,seed=i) for i in range(24)}}
 bad=0;seen={}
 with sync_playwright() as p:

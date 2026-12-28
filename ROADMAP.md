@@ -4,14 +4,13 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 
 | Goal | What it means | Done |
 |---|---|---|
-| Online | Website and app run at Cloudflare, and the first account works. | 4 of 5 |
+| Online | Website and app run at Cloudflare, and the first account works. | 5 of 5 |
 | First tracker | A member connects a tracker, and new data arrives by itself. | 4 of 12 |
 | Closed beta | 25 people use it, and what they say decides what comes next. | 11 of 13 |
 | Open project | Anybody can read the code, run a copy and take part. | 2 of 4 |
 
 ## Now
 
-- [ ] Move to Cloudflare: check everything on the real server
 - [ ] Let members connect a Garmin. The connection exists and works for the owner. For members, Garmin has to approve PanaFit first
 - [ ] Fitbit and Pixel Watch
 - [ ] Galaxy
@@ -50,6 +49,7 @@ Written by `tools/progress.py` from `docs/progress.json`. Change that file, not 
 - [x] The administration page has its own version and changelog
 - [x] Pages for PanaLabs and PanaFit
 - [x] A public page about security and data protection, for members and for the companies behind the trackers
+- [x] Move to Cloudflare: check everything on the real server
 - [x] Repair the small things found while testing the live app
 - [x] Members can invite friends with personal links
 - [x] Emails to members in the look of PanaFit, news only for those who want it

@@ -21,11 +21,11 @@ export function SleepExtra({ d, nights }: { d: Day; nights: number[] }) {
 }
 function Night({ close }: { close: () => void }) {
   const first = day(0).sleep, [v, setV] = React.useState({ d: key(TODAY), h: first ? String(Math.floor(Math.round(first * 60) / 60)) : "", m: first ? String(Math.round(first * 60) % 60) : "" }), [err, setErr] = React.useState("")
-  const was = get().hist.find((x) => key(x.date) === v.d), hours = (parseInt(v.h || "0") || 0) + (parseInt(v.m || "0") || 0) / 60
+  const was = get().hist.find((x) => key(x.date) === v.d), n = (t: string) => +(t.trim().replace(",", ".") || 0), hours = n(v.h) + n(v.m) / 60      // 7.5 hours is fine too
   const on = (k: "d" | "h" | "m") => (e: React.ChangeEvent<HTMLInputElement>) => { setV({ ...v, [k]: e.target.value }); setErr("") }
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!v.d || v.d > key(TODAY)) return setErr("Choose today or an earlier day."); if (!(hours >= 0.5 && hours <= 20) || +v.m > 59) return setErr("Enter between 30 minutes and 20 hours."); setSleep(v.d, hours); close() }}>
-      <div className="grid grid-cols-2 gap-3.5"><Field label="Hours"><Input id="s-h" inputMode="numeric" maxLength={2} autoComplete="off" value={v.h} onChange={on("h")} /></Field><Field label="Minutes"><Input id="s-m" inputMode="numeric" maxLength={2} autoComplete="off" value={v.m} onChange={on("m")} /></Field></div>
+    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!v.d || v.d > key(TODAY)) return setErr("Choose today or an earlier day."); if (!(hours >= 0.5 && hours <= 20) || n(v.m) < 0 || n(v.m) > 59) return setErr("Enter between 30 minutes and 20 hours."); setSleep(v.d, hours); close() }}>
+      <div className="grid grid-cols-2 gap-3.5"><Field label="Hours"><Input id="s-h" inputMode="decimal" maxLength={5} autoComplete="off" value={v.h} onChange={on("h")} /></Field><Field label="Minutes"><Input id="s-m" inputMode="numeric" maxLength={2} autoComplete="off" value={v.m} onChange={on("m")} /></Field></div>
       <Field label="The day you woke up"><Input id="s-d" type="date" max={key(TODAY)} value={v.d} onChange={on("d")} /></Field>
       <Quiet>What you type here replaces the tracker's number for that night.</Quiet>
       {err && <p role="alert">{err}</p>}<Button type="submit">Save</Button>{was?.own && <Button variant="ghost" onClick={() => { setSleep(v.d, null); close() }}>Remove what I typed</Button>}

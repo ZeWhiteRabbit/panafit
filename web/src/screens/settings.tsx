@@ -55,7 +55,7 @@ export function Profile() {
       </Group>
       {m.owner && <Group title="Only for you, the owner">
         <Line href={demo ? ADMIN : "/admin"} icon={Users} color="var(--foreground)" title="Administration" sub="Members, invite codes, statistics, versions" />
-        <Line href="#add" icon={FileUp} color="var(--foreground)" title="Import a data file" sub={m.history ? "Added. You can add a newer file" : "Test with your own data until trackers can connect"} />
+        <Line href="#add" icon={FileUp} color="var(--foreground)" title="Import a data file" sub={m.history ? "Added. You can add a newer file" : "For data from a tracker that cannot connect yet"} />
       </Group>}
       <Err>{s.err}</Err>
       <Button variant="secondary" onClick={() => s.send(async () => { await call("/api/auth/out", { all: false }); setMe(null) })}>Sign out</Button>

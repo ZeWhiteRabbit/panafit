@@ -2,6 +2,15 @@
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
+## 0.21.1 · 2026-12-28
+**Small repairs**
+
+- Training readiness: the points of the signals now always add up to the score
+- Typing in a night: 7.5 hours is saved as 7h 30m. Before, the half hour was lost
+- Charts of weight, HRV and stress have evenly spaced numbers at the side
+- Workouts no longer shows an empty chart before your first workout
+- Cards that are switched off are easier to read in the list for Today
+
 ## 0.21.0 · 2026-12-27
 **Choose your tracker**
 

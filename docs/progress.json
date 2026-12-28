@@ -129,7 +129,7 @@
   {
    "id": "check-live",
    "goal": "live",
-   "state": "now",
+   "state": "done",
    "who": "claude",
    "title": "Move to Cloudflare: check everything on the real server"
   },

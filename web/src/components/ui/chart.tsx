@@ -20,6 +20,11 @@ function scale(top: number): number[] {
   const raw = (top || 1) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= raw * 0.999)!
   return Array.from({ length: Math.ceil(top / step - 0.001) + 1 || 2 }, (_, i) => +(i * step).toFixed(6))
 }
+/** The same for a scale that does not start at zero. */
+function between(lo: number, hi: number): number[] {
+  const raw = Math.max((hi - lo) / 4, 1), p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((x) => x * p).find((x) => x >= raw * 0.999)!, from = Math.floor(lo / step), to = Math.max(Math.ceil(hi / step), from + 1)
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step)
+}
 export function Bars({ data, label, color, second, height, fmt, goal, max, names, every }: Props) {
   const steps = scale(max ?? Math.max(goal ?? 0, ...data.map((d) => (d.a ?? 0) + (d.b ?? 0))))
   return (
@@ -37,12 +42,13 @@ export function Bars({ data, label, color, second, height, fmt, goal, max, names
   )
 }
 export function Trend({ data, label, color, height, fmt, goal, every, close }: Props) {
+  const all = [...data.flatMap((d) => d.a ?? []), ...(goal ? [goal] : [])], lo = Math.min(...all), hi = Math.max(...all), steps = all.length ? between(close ? lo - 1 : lo * 0.95, close ? hi + 1 : hi * 1.04) : [0, 1]
   return (
     <Frame label={label} height={height}>
       <LineChart data={data} margin={{ ...m, right: 10 }}>
         <CartesianGrid vertical={false} stroke="var(--border)" />
         <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={false} interval={every ?? 0} height={26} padding={{ left: 8, right: 8 }} />
-        <YAxis width={40} tick={tick} tickLine={false} axisLine={false} tickFormatter={short} tickCount={4} allowDecimals={false} domain={close ? [(min: number) => Math.floor(Math.min(min, goal ?? min) - 1), (max: number) => Math.ceil(Math.max(max, goal ?? max) + 1)] : [(min: number) => Math.floor(min * 0.95), (max: number) => Math.ceil(max * 1.04)]} />
+        <YAxis width={40} tick={tick} tickLine={false} axisLine={false} tickFormatter={short} ticks={steps} interval={0} domain={[steps[0], steps[steps.length - 1]]} />
         <Tooltip content={<Tip fmt={fmt} />} isAnimationActive={false} />
         {goal && <ReferenceLine y={goal} stroke="var(--muted-foreground)" strokeDasharray="5 5" />}
         <Line dataKey="a" stroke={color} strokeWidth={3} dot={data.length <= 12 || (close && data.filter((x) => x.a != null).length <= 20) ? { r: 4, fill: color, strokeWidth: 0 } : false} connectNulls isAnimationActive={false} />
