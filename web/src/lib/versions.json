@@ -1,5 +1,14 @@
 [
  {
+  "version": "0.22.1",
+  "date": "2026-12-29",
+  "title": "The beta opens after Garmin's approval",
+  "new": [
+   "While new accounts are closed, the page for new people says why: the beta opens as soon as Garmin has approved PanaFit. They can join the waiting list",
+   "The email from the waiting list no longer says that the beta is full, because it may not be open yet"
+  ]
+ },
+ {
   "version": "0.22.0",
   "date": "2026-12-28",
   "title": "Open to everybody, 25 places",

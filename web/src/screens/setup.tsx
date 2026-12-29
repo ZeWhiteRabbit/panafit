@@ -11,7 +11,7 @@ import { APP, call, demo, openTrackers, returned, say, setMe, useMe, who, type M
 import policy from "@/privacy.html?raw"
 import terms from "@/terms.html?raw"
 import { Sheet } from "@/components/ui/drawer"
-import { HELP, INFO, SOURCE } from "@/lib/links"
+import { HELP, INFO, SOON, SOURCE } from "@/lib/links"
 import { bmi, healthy, words } from "@/lib/body"
 import { EXPORTS, SERVICES, trackerName, type Found } from "@/lib/sources"
 import { get, load, refresh, save, setWeight, starter, useStore } from "@/lib/store"
@@ -112,18 +112,18 @@ function NewAccount({ coded }: { coded: boolean }) {
 }
 /** No place is free: an address on the list, confirmed with a code. */
 function Waiting({ d }: { d: Door }) {
-  const s = useSend(), { email, why, fields } = useEmail(() => s.setErr("")), title = d.door === "off" ? "Nobody can join right now" : "The beta is full"
+  const s = useSend(), { email, why, fields } = useEmail(() => s.setErr("")), title = d.door === "off" ? (SOON ? "The beta is not open yet" : "Nobody can join right now") : "The beta is full"
   const back = <Button asChild variant="ghost"><a href="#login">I already have an account</a></Button>
   if (!d.list) return <Step icon={Users} back="welcome" title={title} sub="We are not taking new members at the moment." foot={back}><Card><p>Write to <a className="font-semibold text-link wrap-anywhere" href={"mailto:" + INFO}>{INFO}</a>, and we tell you when that changes.</p></Card></Step>
   return (
-    <Step icon={Users} back="welcome" title={title} sub={d.door === "off" ? "Join the waiting list, and we write to you when it opens again." : `All ${d.places} places are taken. Join the waiting list, and we write to you when one is free.`} onSubmit={() => (why ? s.setErr(why) : s.send(async () => { await call("/api/auth/wait", { email }); mail.to = email; go("wait") }))} foot={<><Button type="submit" disabled={s.busy}>Join the waiting list</Button>{back}</>}>
+    <Step icon={Users} back="welcome" title={title} sub={d.door === "off" ? (SOON ? "It opens as soon as Garmin has approved PanaFit. Join the waiting list, and we write to you then." : "Join the waiting list, and we write to you when it opens again.") : `All ${d.places} places are taken. Join the waiting list, and we write to you when one is free.`} onSubmit={() => (why ? s.setErr(why) : s.send(async () => { await call("/api/auth/wait", { email }); mail.to = email; go("wait") }))} foot={<><Button type="submit" disabled={s.busy}>Join the waiting list</Button>{back}</>}>
       {fields}<Quiet className="px-1.5">{GARMIN} We use your address only for the waiting list, and you can leave it with a link in every email.</Quiet><Err>{s.err}</Err>
     </Step>
   )
 }
 function WaitCode() {
   const [ok, setOk] = React.useState<{ line?: number } | null>(null), a = { email: mail.to }, { pin, s, fields, More } = usePin(() => call("/api/auth/wait", a))
-  if (ok) return <Step icon={Check} title="You are on the list" sub={<>We write to <b className="font-semibold wrap-anywhere">{mail.to}</b> as soon as a place is free.</>} foot={<Button asChild><a href="#welcome">Done</a></Button>}><Card>{ok.line ? <p>You are number <b className="font-semibold">{ok.line}</b> in the line.</p> : <p>Your address is on the waiting list.</p>}<p>Your place is then kept for a week. There is nothing else to do now.</p></Card></Step>
+  if (ok) return <Step icon={Check} title="You are on the list" sub={<>We write to <b className="font-semibold wrap-anywhere">{mail.to}</b> as soon as there is a place for you.</>} foot={<Button asChild><a href="#welcome">Done</a></Button>}><Card>{ok.line ? <p>You are number <b className="font-semibold">{ok.line}</b> in the line.</p> : <p>Your address is on the waiting list.</p>}<p>Your place is then kept for a week. There is nothing else to do now.</p></Card></Step>
   return (
     <Step icon={MailCheck} back="create" title="Check your email" sub={<>We sent a code to <b className="font-semibold wrap-anywhere">{mail.to}</b></>} foot={<><Button type="submit" disabled={s.busy}>Join the waiting list</Button>{More}</>}
       onSubmit={() => (pin.length < 6 ? s.setErr("Enter the 6 digits from the email.") : s.send(async () => setOk(await call("/api/auth/wait", { ...a, pin }))))}>{fields}</Step>

@@ -2,6 +2,12 @@
 
 Written by `tools/changelog.py` from `web/src/lib/versions.json`. Change that file, not this one.
 
+## 0.22.1 · 2026-12-29
+**The beta opens after Garmin's approval**
+
+- While new accounts are closed, the page for new people says why: the beta opens as soon as Garmin has approved PanaFit. They can join the waiting list
+- The email from the waiting list no longer says that the beta is full, because it may not be open yet
+
 ## 0.22.0 · 2026-12-28
 **Open to everybody, 25 places**
 

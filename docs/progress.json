@@ -1,6 +1,6 @@
 {
  "about": "The one place where the state of the project is written down. tools/progress.py makes ROADMAP.md from it. The dashboard and the website read it too.",
- "updated": "2026-12-26",
+ "updated": "2026-12-29",
  "goals": [
   {
    "id": "live",
@@ -179,7 +179,7 @@
    "state": "now",
    "who": "claude",
    "title": "Let members connect a Garmin",
-   "note": "The connection exists and works for the owner. For members, Garmin has to approve PanaFit first"
+   "note": "The beta opens with this. Garmin has to approve PanaFit first, then the login for members gets built"
   },
   {
    "id": "realgarmin",
@@ -188,20 +188,28 @@
    "title": "First real watch connected: a Garmin, with its whole history"
   },
   {
+   "id": "suunto",
+   "goal": "data",
+   "state": "later",
+   "who": "owner",
+   "title": "Suunto",
+   "note": "Next after Garmin. Suunto has a login for other apps, but gives it to companies and organizations that apply"
+  },
+  {
    "id": "fitbit",
    "goal": "data",
    "state": "later",
    "who": "owner",
    "title": "Fitbit and Pixel Watch",
-   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
+   "note": "Next after Garmin. Through Google Health, which asks for a privacy and security review. Built and tested with made-up data, closed during the Garmin beta"
   },
   {
    "id": "second",
    "goal": "data",
    "state": "later",
    "who": "owner",
-   "title": "Galaxy",
-   "note": "Built and tested with made-up data. Closed, because the beta is only for people with a Garmin"
+   "title": "Samsung",
+   "note": "Next after Garmin. A Galaxy watch reaches PanaFit through Google Health. Built and tested with made-up data, closed during the Garmin beta"
   },
   {
    "id": "csv",
@@ -216,7 +224,7 @@
    "state": "later",
    "who": "anyone",
    "title": "Apple Health",
-   "note": "Apple keeps the data on the iPhone. It can pass through the Google Health app as well"
+   "note": "Next after Garmin. Apple keeps the data on the iPhone, so it needs an iPhone app or a way through Google Health"
   },
   {
    "id": "polar",
